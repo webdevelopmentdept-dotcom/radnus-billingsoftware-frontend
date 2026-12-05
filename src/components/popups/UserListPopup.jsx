@@ -98,6 +98,7 @@ const UserListPopup = ({ onClose }) => {
                   <th>Store</th>
                   <th>Linked Rep</th>
                   <th>Feedback Access</th>
+                  <th>Feedback Stores</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -150,6 +151,20 @@ const UserListPopup = ({ onClose }) => {
                         </select>
                       ) : "—"}
                     </td>
+                    <td>
+                      {u.role === "user" && u.feedbackAccess && u.feedbackAccess !== "none" ? (
+                        isAdmin ? (
+                          <select
+                            className="form-select form-select-sm"
+                            value={u.feedbackStores || "own"}
+                            onChange={e => updateAccess(u._id, { feedbackStores: e.target.value })}
+                          >
+                            <option value="own">My store only</option>
+                            <option value="all">All stores</option>
+                          </select>
+                        ) : (u.feedbackStores === "all" ? "All stores" : "My store")
+                      ) : "—"}
+                    </td>
 
                     <td>
                       <button
@@ -170,9 +185,6 @@ const UserListPopup = ({ onClose }) => {
             </table>
 
           </div>
-
-
-
         </div>
       </div>
     </div>

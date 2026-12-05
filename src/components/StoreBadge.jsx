@@ -80,7 +80,7 @@ const StoreBadge = ({ open = true }) => {
       <select
         value={active || "all"}
         onChange={(e) => { setActiveStoreId(e.target.value); window.location.reload(); }}
-        title="Store select pannu"
+        title="Select a store"
         style={{
           width: "100%",
           height: 20,

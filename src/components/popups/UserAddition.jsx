@@ -13,6 +13,7 @@ const UserAddition = ({ onClose }) => {
     role: "user",
     feedbackAccess: "none",   // ✅ NEW
     storeId: "",
+    feedbackStores: "own",
     linkedRep: ""
   });
   const [loading, setLoading] = useState(false);
@@ -55,7 +56,7 @@ const UserAddition = ({ onClose }) => {
       }
       await axios.post(`${API}/api/users`, { ...form, storeId: form.storeId || undefined });
       alert("User created ✅");
-      setForm({ name: "", username: "", password: "", role: "user", feedbackAccess: "none", linkedRep: "", storeId: "" });
+      setForm({ name: "", username: "", password: "", role: "user", feedbackAccess: "none", linkedRep: "", storeId: "", feedbackStores: "own" });
       onClose();
     } catch (err) {
       alert(err.response?.data?.message || "Error ❌");
@@ -219,6 +220,22 @@ const UserAddition = ({ onClose }) => {
                         {s.name} ({s.city}){s.isDefault ? " – Main" : ""}
                       </option>
                     ))}
+                  </select>
+                </div>
+              )}
+
+              {isAdmin && form.role === "user" && (
+                <div>
+                  <label className="text-sm text-gray-700 font-medium">
+                    Feedback can see (only if feedback access is given)
+                  </label>
+                  <select
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1 focus:ring-2 focus:ring-blue-500 outline-none bg-white text-black"
+                    value={form.feedbackStores}
+                    onChange={e => setForm({ ...form, feedbackStores: e.target.value })}
+                  >
+                    <option value="own">My store only</option>
+                    <option value="all">All stores</option>
                   </select>
                 </div>
               )}
