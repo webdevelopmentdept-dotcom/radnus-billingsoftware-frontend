@@ -74,7 +74,7 @@ const StoreManagementPage = () => {
 
   useEffect(() => { load(); }, []);
 
-  // State / city select pannina store code auto-suggest (PDY01, PDY02 ...)
+  // When state / city is selected, auto-suggest the store code (PDY01, PDY02 ...)
   useEffect(() => {
     if (!form.state || !form.city || codeTouched) return;
     let off = false;
@@ -90,7 +90,7 @@ const StoreManagementPage = () => {
 
   const createStore = async () => {
     if (!form.name.trim() || !form.state || !form.city || !form.code.trim()) {
-      return flash("error", "Name, state, city and code - ellam venum");
+      return flash("error", "Name, state, city and code are all required");
     }
     setSaving(true);
     try {
@@ -107,7 +107,7 @@ const StoreManagementPage = () => {
   };
 
   const saveCity = async () => {
-    if (!addCity.name.trim()) return flash("error", "City name enter pannu");
+    if (!addCity.name.trim()) return flash("error", "Enter the city name");
     try {
       const r = await axios.post(`${API}/api/stores/cities`, {
         state: form.state,
@@ -118,7 +118,7 @@ const StoreManagementPage = () => {
       setForm((f) => ({ ...f, city: r.data.city.name }));
       setCodeTouched(false);
       setAddCity({ open: false, name: "", code: "" });
-      flash("ok", r.data.alreadyExists ? "City already irukku - select pannittan" : `City "${r.data.city.name}" added`);
+      flash("ok", r.data.alreadyExists ? "City already exists - selected it for you" : `City "${r.data.city.name}" added`);
     } catch (e) {
       flash("error", errMsg(e));
     }
@@ -222,7 +222,7 @@ const StoreManagementPage = () => {
                   maxLength={8}
                   onChange={(e) => { setCodeTouched(true); setForm({ ...form, code: e.target.value.toUpperCase() }); }}
                 />
-                <div className="sm-hint">Create aana apram maathakoodaadhu (job number-la varum)</div>
+                <div className="sm-hint">Cannot be changed after the store is created (it appears in job numbers)</div>
               </div>
             </div>
 
@@ -274,7 +274,7 @@ const StoreManagementPage = () => {
                 <tbody>
                   {stores.length === 0 && (
                     <tr><td colSpan={6} style={{ color: "#64748b" }}>
-                      Innum store illa. Backend-la <b>node seedStores.js --apply</b> run pannina Main Store create aagum.
+                      No stores yet. Run <b>node seedStores.js --apply</b> in the backend to create the Main Store.
                     </td></tr>
                   )}
                   {stores.map((s) => (

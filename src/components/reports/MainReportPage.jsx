@@ -124,6 +124,7 @@ const ReportPage = () => {
                   { label: "Delivered", path: "/daily-delivered-report" },
                   { label: "Delivered NR/NA", path: "/delivered-nrna-report" },
                   { label: "Service Rep Report", path: "/salesrep-report" },
+                  { label: "Store Wise Report", path: "/store-report" }, 
                 ].map((b, i) => (
                   <button key={i} onClick={() => navigate(b.path)} className="rpt-btn">{b.label}</button>
                 ))}

@@ -2290,7 +2290,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
                             onChange={e => setEngineer(e.target.value)}
                           >
                             <option value="">Select Engineer</option>
-                            {engineerList.map((eng, i) => {
+                            {engineerList.filter(eng => eng.active !== false || (eng.name || eng) === engineer).map((eng, i) => {
                               const name = eng.name || eng;
                               return (
                                 <option key={i} value={name}>
@@ -2349,7 +2349,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
                             onBlur={() => handleBlur("serviceRep", serviceRep)}
                           >
                             <option value="">Service Rep</option>
-                            {salesRepList.map((rep, i) => (
+                            {salesRepList.filter(rep => rep.active !== false || (rep.name || rep) === serviceRep).map((rep, i) => (
                               <option key={i} value={rep.name || rep}>
                                 {rep.name || rep}
                               </option>

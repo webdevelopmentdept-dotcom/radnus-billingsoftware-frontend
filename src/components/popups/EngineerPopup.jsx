@@ -57,42 +57,67 @@ const EngineerPopup = ({ onClose }) => {
     fetchData();
   };
 
+  // ---- UI only styles (no logic change) ----
+  const th = {
+    padding: "10px 14px", background: "#f8fafc", color: "#64748b", fontSize: 11, fontWeight: 700,
+    textTransform: "uppercase", letterSpacing: ".04em", borderBottom: "1px solid #e5e7eb",
+    position: "sticky", top: 0, zIndex: 1,
+  };
+  const td = { padding: "10px 14px", borderBottom: "1px solid #f1f5f9", verticalAlign: "middle", fontSize: 14 };
+  const field = {
+    height: 38, padding: "0 12px", border: "1px solid #d9dee7", borderRadius: 8,
+    color: "#111827", fontSize: 14, background: "#fff", outline: "none", boxSizing: "border-box",
+  };
+  const btn = (bg) => ({
+    backgroundColor: bg, color: "#fff", border: "none", height: 38, padding: "0 18px",
+    borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 14, whiteSpace: "nowrap",
+  });
+  const smBtn = (bg) => ({
+    backgroundColor: bg, color: "#fff", border: "none", height: 30, minWidth: 64, padding: "0 12px",
+    borderRadius: 6, cursor: "pointer", fontWeight: 600, fontSize: 13,
+  });
+
   return (
-    <>
+    <div
+      style={{
+        position: "fixed", inset: 0, zIndex: 1050, background: "rgba(15,23,42,0.55)",
+        display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
+      }}
+      onClick={onClose}
+    >
       <div
-        className="fixed inset-0 z-50"
-        style={{ background: "rgba(0,0,0,0.6)" }}
-        onClick={onClose}
-      />
-      <div className="fixed inset-0 flex items-center justify-center z-50">
-        <div
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            backgroundColor: "#ffffff",
-            color: "#111827",
-            width: "100%",
-            maxWidth: "500px",
-            borderRadius: "16px",
-            padding: "24px",
-            boxShadow: "0 10px 30px rgba(0,0,0,0.3)"
-          }}
-        >
-          {/* HEADER */}
-          <div className="flex justify-between items-center mb-4">
-            <h2 style={{ fontSize: "20px", fontWeight: "bold", color: "#111" }}>
-              👨‍🔧 Engineer Master
-            </h2>
-            <button onClick={onClose} style={{ fontSize: "18px", cursor: "pointer", border: "none", background: "transparent" }}>✖</button>
-          </div>
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          backgroundColor: "#ffffff", color: "#111827", width: "100%", maxWidth: 560,
+          maxHeight: "90vh", display: "flex", flexDirection: "column",
+          borderRadius: 16, boxShadow: "0 20px 50px rgba(0,0,0,0.3)", overflow: "hidden",
+        }}
+      >
+        {/* HEADER */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 24px", borderBottom: "1px solid #eef0f4" }}>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: "#111", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+            👨‍🔧 Engineer Master
+            <span style={{ fontSize: 12, fontWeight: 600, background: "#eef2ff", color: "#4338ca", padding: "2px 10px", borderRadius: 999 }}>
+              {list.length}
+            </span>
+          </h2>
+          <button
+            onClick={onClose}
+            style={{ width: 32, height: 32, borderRadius: 8, fontSize: 16, cursor: "pointer", border: "none", background: "#f1f5f9", color: "#475569" }}
+          >✕</button>
+        </div>
+
+        {/* FORM */}
+        <div style={{ padding: "16px 24px 8px" }}>
 
           {/* STORE (admin only) */}
           {isAdmin && (
-            <div className="mb-2">
-              <label style={{ fontSize: "12px", fontWeight: 700, color: "#475569" }}>Store</label>
+            <div style={{ marginBottom: 12 }}>
+              <label style={{ display: "block", marginBottom: 4, fontSize: 12, fontWeight: 700, color: "#475569" }}>Store</label>
               <select
                 value={storeId || getActiveStoreId() || (mainStore ? mainStore._id : "")}
                 onChange={(e) => setStoreId(e.target.value)}
-                style={{ width: "100%", padding: "8px 12px", border: "1px solid #ccc", borderRadius: "8px", color: "#000", fontSize: "14px", background: "#fff" }}
+                style={{ ...field, width: "100%" }}
               >
                 {stores.map((s) => (
                   <option key={s._id} value={s._id}>
@@ -104,89 +129,70 @@ const EngineerPopup = ({ onClose }) => {
           )}
 
           {/* INPUT ROW */}
-          <div className="flex gap-2 mb-4">
+          <div style={{ display: "flex", gap: 8 }}>
             <input
               type="text"
               placeholder="Enter Engineer Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSave()}
-              style={{
-                flex: 1,
-                padding: "8px 12px",
-                border: "1px solid #ccc",
-                borderRadius: "8px",
-                color: "#000",
-                fontSize: "14px"
-              }}
+              style={{ ...field, flex: 1, minWidth: 0 }}
             />
-            <button
-              onClick={handleSave}
-              style={{
-                backgroundColor: editId ? "#f59e0b" : "#16a34a",
-                color: "#fff",
-                border: "none",
-                padding: "8px 16px",
-                borderRadius: "8px",
-                cursor: "pointer",
-                fontWeight: 600,
-              }}
-            >
+            <button onClick={handleSave} style={btn(editId ? "#f59e0b" : "#16a34a")}>
               {editId ? "Update" : "Add"}
             </button>
             {editId && (
               <button
                 onClick={() => { setName(""); setEditId(null); setStoreId(""); }}
-                style={{
-                  backgroundColor: "#6b7280",
-                  color: "#fff",
-                  border: "none",
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  cursor: "pointer",
-                  fontWeight: 600,
-                }}
+                style={{ ...btn("#6b7280"), padding: "0 12px" }}
               >
                 ✕
               </button>
             )}
           </div>
+        </div>
 
-          {/* TABLE */}
-          <div style={{ maxHeight: "320px", overflowY: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead style={{ backgroundColor: "#f3f4f6", position: "sticky", top: 0 }}>
+        {/* TABLE */}
+        <div style={{ padding: "8px 24px 0", flex: 1, minHeight: 0, display: "flex" }}>
+          <div style={{ flex: 1, overflowY: "auto", maxHeight: 340, border: "1px solid #e5e7eb", borderRadius: 10 }}>
+            <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed" }}>
+              <colgroup>
+                <col style={{ width: 48 }} />
+                <col />
+                <col style={{ width: 160 }} />
+              </colgroup>
+              <thead>
                 <tr>
-                  <th style={{ padding: "10px", border: "1px solid #ddd", textAlign: "left" }}>#</th>
-                  <th style={{ padding: "10px", border: "1px solid #ddd", textAlign: "left" }}>Engineer Name</th>
-                  <th style={{ padding: "10px", border: "1px solid #ddd", textAlign: "center" }}>Action</th>
+                  <th style={{ ...th, textAlign: "left" }}>#</th>
+                  <th style={{ ...th, textAlign: "left" }}>Engineer Name</th>
+                  <th style={{ ...th, textAlign: "center" }}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((e, i) => (
                   <tr key={e._id}>
-                    <td style={{ padding: "10px", border: "1px solid #ddd", color: "#6b7280", fontSize: "13px" }}>{i + 1}</td>
-                    <td style={{ padding: "10px", border: "1px solid #ddd", fontWeight: 600 }}>
-                      🔧 {e.name}
-                      {isAdmin && storeName(e.storeId) && (
-                        <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, background: "#e0e7ff", color: "#3730a3", padding: "2px 8px", borderRadius: 999 }}>
-                          {storeName(e.storeId)}
+                    <td style={{ ...td, color: "#94a3b8", fontSize: 13 }}>{i + 1}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.name}>
+                          🔧 {e.name}
                         </span>
-                      )}
+                        {isAdmin && storeName(e.storeId) && (
+                          <span style={{ flex: "0 0 auto", whiteSpace: "nowrap", fontSize: 11, fontWeight: 700, background: "#e0e7ff", color: "#3730a3", padding: "2px 8px", borderRadius: 999 }}>
+                            {storeName(e.storeId)}
+                          </span>
+                        )}
+                      </div>
                     </td>
-                    <td style={{ padding: "10px", border: "1px solid #ddd", textAlign: "center" }}>
-                      <button
-                        onClick={() => handleEdit(e)}
-                        style={{ backgroundColor: "#2563eb", color: "#fff", border: "none", padding: "5px 12px", borderRadius: "6px", marginRight: "6px", cursor: "pointer" }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(e._id)}
-                        style={{ backgroundColor: "#dc2626", color: "#fff", border: "none", padding: "5px 12px", borderRadius: "6px", cursor: "pointer" }}
-                      >
-                        Delete
-                      </button>
+                    <td style={{ ...td, textAlign: "center" }}>
+                      <div style={{ display: "inline-flex", gap: 6 }}>
+                        <button onClick={() => handleEdit(e)} style={smBtn("#2563eb")}>
+                          Edit
+                        </button>
+                        <button onClick={() => handleDelete(e._id)} style={smBtn("#dc2626")}>
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -200,19 +206,19 @@ const EngineerPopup = ({ onClose }) => {
               </tbody>
             </table>
           </div>
+        </div>
 
-          {/* FOOTER */}
-          <div className="text-right mt-4">
-            <button
-              onClick={onClose}
-              style={{ padding: "6px 14px", border: "1px solid #ccc", borderRadius: "6px", cursor: "pointer" }}
-            >
-              Close
-            </button>
-          </div>
+        {/* FOOTER */}
+        <div style={{ padding: "14px 24px 18px", textAlign: "right" }}>
+          <button
+            onClick={onClose}
+            style={{ height: 34, padding: "0 16px", border: "1px solid #d9dee7", borderRadius: 8, cursor: "pointer", background: "#fff", color: "#334155", fontWeight: 600 }}
+          >
+            Close
+          </button>
         </div>
       </div>
-    </>
+    </div>
   );
 };
 
