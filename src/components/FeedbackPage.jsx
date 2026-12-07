@@ -36,6 +36,36 @@ const StoreChip = ({ id }) => {
   );
 };
 
+// Relieved service reps (names) - login-ku oru thadavai fetch panni cache
+let relievedCache = { token: null, set: null, promise: null };
+const useRelievedReps = () => {
+  const token = sessionStorage.getItem("token");
+  if (relievedCache.token !== token) relievedCache = { token, set: null, promise: null };
+  const [set, setSet] = useState(relievedCache.set);
+  useEffect(() => {
+    let alive = true;
+    if (set || !token) return;
+    const c = relievedCache;
+    c.promise = c.promise || axios.get(`${API}/api/feedback/relieved-reps`)
+      .then((r) => (c.set = new Set((r.data || []).map((n) => String(n).trim().toLowerCase()))))
+      .catch(() => { c.promise = null; return null; });
+    c.promise.then((d) => { if (alive && d) setSet(d); });
+    return () => { alive = false; };
+  }, []);
+  return set;
+};
+const RepName = ({ name }) => {
+  const relieved = useRelievedReps();
+  if (!name) return "-";
+  const isRel = relieved && relieved.has(String(name).trim().toLowerCase());
+  return (
+    <>
+      {name}
+      {isRel && <span className="badge bg-danger ms-1" style={{ fontSize: 10 }}>Relieved</span>}
+    </>
+  );
+};
+
 const TABS = [
   { key: "delivered", label: "Delivered" },
   { key: "repaired", label: "Repaired (Not Delivered)" },
@@ -412,7 +442,7 @@ const JobForm = ({ job, questions, spokeWith, doNotCall, externalStatus, onSaved
           <span className="badge bg-secondary ms-2">{SCENARIO_LABEL[job.scenario] || job.scenario}</span>
         </div>
         <small className="text-muted">
-          Received: {fmt(job.receivedAt)} · Delivered: {job.deliveryDate ? fmt(job.deliveryDate) : "-"} · {job.engineer || "-"} / {job.serviceRep || "-"}
+          Received: {fmt(job.receivedAt)} · Delivered: {job.deliveryDate ? fmt(job.deliveryDate) : "-"} · {job.engineer || "-"} / <RepName name={job.serviceRep} />
         </small>
       </div>
 
@@ -852,7 +882,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                 <div className="fb-kv"><div className="k">Delivered</div><div className="v">{sel.deliveryDate ? fmt(sel.deliveryDate) : "-"}</div></div>
                 <div className="fb-kv"><div className="k">Status</div><div className="v">{sel.status || "-"}</div></div>
                 <div className="fb-kv"><div className="k">Engineer</div><div className="v">{sel.engineer || "-"}</div></div>
-                <div className="fb-kv full"><div className="k">Service rep</div><div className="v">{sel.serviceRep || "-"}</div></div>
+                <div className="fb-kv full"><div className="k">Service rep</div><div className="v"><RepName name={sel.serviceRep} /></div></div>
                 <div className="fb-kv full">
                   <div className="k mb-1">Visual inspection (issues reported)</div>
                   {(sel.issues || []).length > 0 ? (

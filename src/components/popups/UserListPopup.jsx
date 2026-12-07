@@ -61,6 +61,19 @@ const UserListPopup = ({ onClose }) => {
     }
   };
 
+  const toggleActive = async (u) => {
+    const off = u.active !== false;
+    if (!window.confirm(off
+      ? `Deactivate "${u.username}"? They will not be able to login. Old data stays.`
+      : `Reactivate "${u.username}"?`)) return;
+    try {
+      await axios.patch(`${API}/api/users/${u._id}/${off ? "deactivate" : "reactivate"}`);
+      fetchUsers();
+    } catch (err) {
+      alert(err.response?.data?.message || "Update failed ❌");
+    }
+  };
+
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this user?")) return;
     try {
@@ -71,27 +84,81 @@ const UserListPopup = ({ onClose }) => {
     }
   };
 
+  // ---- UI only helpers (no logic change) ----
+  const roleLabel = (role) => (role === "storeManager" ? "Store Manager" : role);
+  const roleClass = (role) =>
+    role === "admin" ? "ulp-role ulp-role-admin"
+      : role === "engineer" ? "ulp-role ulp-role-engineer"
+        : role === "storeManager" ? "ulp-role ulp-role-manager"
+          : "ulp-role ulp-role-user";
+
   return (
 
-    <div className="modal d-block" style={{ background: "rgba(0,0,0,0.5)" }}>
-      <div className="modal-dialog modal-lg">
-        <div className="modal-content bg-white text-dark">
+    <div className="modal d-block ulp" style={{ background: "rgba(15,23,42,0.55)" }}>
+
+      <style>{`
+        .ulp .ulp-card { border: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+        .ulp .ulp-head { padding: 16px 24px; border-bottom: 1px solid #eef0f4; display: flex; align-items: center; justify-content: space-between; }
+        .ulp .ulp-title { font-size: 1.15rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px; }
+        .ulp .ulp-count { font-size: .75rem; font-weight: 600; background: #eef2ff; color: #4338ca; padding: 3px 10px; border-radius: 999px; }
+        .ulp .ulp-body { padding: 0; max-height: 70vh; overflow: auto; }
+        .ulp .ulp-table { width: 100%; min-width: 980px; table-layout: fixed; border-collapse: separate; border-spacing: 0; margin: 0; }
+        .ulp .ulp-table thead th {
+          position: sticky; top: 0; z-index: 2; background: #f8fafc; color: #64748b;
+          font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+          padding: 12px 14px; border-bottom: 1px solid #e5e7eb; white-space: nowrap;
+        }
+        .ulp .ulp-table tbody td { padding: 12px 14px; vertical-align: middle; border-bottom: 1px solid #f1f5f9; font-size: .9rem; }
+        .ulp .ulp-table tbody tr:hover { background: #fafbff; }
+        .ulp .ulp-table tbody tr:last-child td { border-bottom: 0; }
+        .ulp .ulp-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .ulp .ulp-avatar {
+          flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; background: #e0e7ff; color: #4338ca;
+          display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; text-transform: uppercase;
+        }
+        .ulp .ulp-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ulp .ulp-role { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; text-transform: capitalize; }
+        .ulp .ulp-role-admin { background: #fee2e2; color: #b91c1c; }
+        .ulp .ulp-role-engineer { background: #dbeafe; color: #1d4ed8; }
+        .ulp .ulp-role-manager { background: #fef3c7; color: #b45309; }
+        .ulp .ulp-role-user { background: #dcfce7; color: #15803d; }
+        .ulp .ulp-relieved { background: #fee2e2; color: #b91c1c; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; flex: 0 0 auto; }
+        .ulp .ulp-select { width: 100%; font-size: .85rem; border-radius: 8px; border-color: #d9dee7; }
+        .ulp .ulp-dash { color: #cbd5e1; }
+        .ulp .ulp-text { color: #475569; font-size: .85rem; }
+        .ulp .ulp-btn { width: 108px; font-size: .8rem; font-weight: 600; border-radius: 8px; }
+        .ulp .ulp-off { opacity: .55; background: #f8fafc; }
+      `}</style>
+
+      <div className="modal-dialog modal-xl modal-dialog-centered">
+        <div className="modal-content bg-white text-dark ulp-card">
 
           {/* HEADER */}
-          <div className="modal-header bg-white text-dark">
-            <h5 className="modal-title">👤 User List</h5>
+          <div className="ulp-head bg-white text-dark">
+            <h5 className="ulp-title">
+              👤 User List <span className="ulp-count">{users.length}</span>
+            </h5>
             <button className="btn-close" onClick={onClose}></button>
           </div>
 
           {/* BODY */}
-          <div className="modal-body bg-white text-dark">
+          <div className="ulp-body bg-white text-dark">
 
-            {error && <div className="alert alert-danger py-2">{error}</div>}
+            {error && <div className="alert alert-danger py-2 m-3">{error}</div>}
 
+            <table className="ulp-table bg-white text-dark">
 
-            <table className="table table-bordered bg-white text-dark">
+              <colgroup>
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "15%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "10%" }} />
+              </colgroup>
 
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th>Username</th>
                   <th>Role</th>
@@ -99,7 +166,7 @@ const UserListPopup = ({ onClose }) => {
                   <th>Linked Rep</th>
                   <th>Feedback Access</th>
                   <th>Feedback Stores</th>
-                  <th>Action</th>
+                  <th style={{ textAlign: "center" }}>Action</th>
                 </tr>
               </thead>
 
@@ -107,13 +174,19 @@ const UserListPopup = ({ onClose }) => {
 
                 {users.map((u) => (
 
-                  <tr key={u._id}>
-                    <td>{u.username}</td>
-                    <td>{u.role === "storeManager" ? "Store Manager" : u.role}</td>
+                  <tr key={u._id} className={u.active === false ? "ulp-off" : ""}>
                     <td>
-                      {u.role === "admin" ? "—" : isAdmin ? (
+                      <div className="ulp-user">
+                        <div className="ulp-avatar">{(u.username || "?").charAt(0)}</div>
+                        <span className="ulp-name" title={u.username}>{u.username}</span>
+                        {u.active === false && <span className="ulp-relieved">Relieved</span>}
+                      </div>
+                    </td>
+                    <td><span className={roleClass(u.role)}>{roleLabel(u.role)}</span></td>
+                    <td>
+                      {u.role === "admin" ? <span className="ulp-dash">—</span> : isAdmin ? (
                         <select
-                          className="form-select form-select-sm"
+                          className="form-select form-select-sm ulp-select"
                           value={storeOf(u)}
                           onChange={e => updateStore(u, e.target.value)}
                         >
@@ -123,25 +196,25 @@ const UserListPopup = ({ onClose }) => {
                             </option>
                           ))}
                         </select>
-                      ) : (myStore || "—")}
+                      ) : <span className="ulp-text">{myStore || "—"}</span>}
                     </td>
 
                     <td>
                       {u.role === "user" ? (
                         <select
-                          className="form-select form-select-sm"
+                          className="form-select form-select-sm ulp-select"
                           value={u.linkedRep || ""}
                           onChange={e => updateAccess(u._id, { linkedRep: e.target.value })}
                         >
                           <option value="">—</option>
                           {reps.map(r => <option key={r._id} value={r.name}>{r.name}</option>)}
                         </select>
-                      ) : "—"}
+                      ) : <span className="ulp-dash">—</span>}
                     </td>
                     <td>
                       {u.role === "user" ? (
                         <select
-                          className="form-select form-select-sm"
+                          className="form-select form-select-sm ulp-select"
                           value={u.feedbackAccess || "none"}
                           onChange={e => updateAccess(u._id, { feedbackAccess: e.target.value })}
                         >
@@ -149,29 +222,29 @@ const UserListPopup = ({ onClose }) => {
                           <option value="with_billing">Feedback + Billing</option>
                           <option value="only">Feedback only</option>
                         </select>
-                      ) : "—"}
+                      ) : <span className="ulp-dash">—</span>}
                     </td>
                     <td>
                       {u.role === "user" && u.feedbackAccess && u.feedbackAccess !== "none" ? (
                         isAdmin ? (
                           <select
-                            className="form-select form-select-sm"
+                            className="form-select form-select-sm ulp-select"
                             value={u.feedbackStores || "own"}
                             onChange={e => updateAccess(u._id, { feedbackStores: e.target.value })}
                           >
                             <option value="own">My store only</option>
                             <option value="all">All stores</option>
                           </select>
-                        ) : (u.feedbackStores === "all" ? "All stores" : "My store")
-                      ) : "—"}
+                        ) : <span className="ulp-text">{u.feedbackStores === "all" ? "All stores" : "My store"}</span>
+                      ) : <span className="ulp-dash">—</span>}
                     </td>
 
-                    <td>
+                    <td style={{ textAlign: "center" }}>
                       <button
-                        className="btn btn-sm btn-danger"
-                        onClick={() => handleDelete(u._id)}
+                        className={`btn btn-sm ulp-btn ${u.active === false ? "btn-success" : "btn-warning"}`}
+                        onClick={() => toggleActive(u)}
                       >
-                        Delete
+                        {u.active === false ? "Reactivate" : "Deactivate"}
                       </button>
 
                     </td>
