@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import axios from "axios";
 import JobSheetSidebar from "./JobSheetSidebar";
+import StoreComparison from "./StoreComparison";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -342,6 +343,7 @@ const AnalyticsPage = () => {
               <button className={`an-tab ${tab === "reps" ? "on" : ""}`} onClick={() => setTab("reps")}>Service Rep wise</button>
               <button className={`an-tab ${tab === "eng" ? "on" : ""}`} onClick={() => setTab("eng")}>Engineer wise</button>
               <button className={`an-tab ${tab === "fb" ? "on" : ""}`} onClick={() => setTab("fb")}>Feedback</button>
+              <button className={`an-tab ${tab === "stores" ? "on" : ""}`} onClick={() => setTab("stores")}>Store wise</button>
             </div>
 
             {tab === "reps" && (
@@ -357,6 +359,8 @@ const AnalyticsPage = () => {
                 <DataTable columns={engCols} rows={data.engineers} initialSort="bookings" />
               </div>
             )}
+
+            {tab === "stores" && <StoreComparison range={range} />}
 
             {tab === "fb" && fb && (<>
               <div className="an-tiles">

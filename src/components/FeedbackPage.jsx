@@ -5,6 +5,37 @@ import JobSheetSidebar from "./JobSheetSidebar";
 const API = import.meta.env.VITE_API_URL;
 const RED = "#B91C1C";
 
+
+// Phase 3C — store badge: job entha store-oda nu kaattum (storeId illa = Main Store)
+let storesCache = { token: null, list: null, promise: null };
+const useStores = () => {
+  const token = sessionStorage.getItem("token");
+  if (storesCache.token !== token) storesCache = { token, list: null, promise: null };
+  const [list, setList] = useState(storesCache.list);
+  useEffect(() => {
+    let alive = true;
+    if (list || !token) return;
+    const c = storesCache;
+    c.promise = c.promise || axios.get(`${API}/api/feedback/stores`)
+      .then((r) => (c.list = r.data || []))
+      .catch(() => { c.promise = null; return null; });
+    c.promise.then((d) => { if (alive && d) setList(d); });
+    return () => { alive = false; };
+  }, []);
+  return list;
+};
+const StoreChip = ({ id }) => {
+  const list = useStores();
+  if (!list || !list.length) return null;
+  const s = list.find((x) => String(x._id) === String(id || "")) || list.find((x) => x.isDefault);
+  if (!s) return null;
+  return (
+    <span className="fb-chip" title={s.name} style={{ background: "#ede9fe", color: "#5b21b6", fontWeight: 700 }}>
+      🏬 {s.name} ({s.code})
+    </span>
+  );
+};
+
 const TABS = [
   { key: "delivered", label: "Delivered" },
   { key: "repaired", label: "Repaired (Not Delivered)" },
@@ -494,8 +525,8 @@ const KIND_BADGE = {
   done: ["bg-success", "Saved"],
   skipped: ["bg-secondary", "Skipped"],
   reviewed: ["bg-success", "Already reviewed"],
-    attempted: ["bg-info text-dark", "Attempt saved"],
-  closed:   ["bg-success", "Reviewed · No response"],
+  attempted: ["bg-info text-dark", "Attempt saved"],
+  closed: ["bg-success", "Reviewed · No response"],
   other: ["bg-light text-dark border", "Not in queue"],
 };
 
@@ -530,6 +561,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
     .map((h) => ({
       _id: h._id,
       jobSheetNo: h.jobSheetNo,
+      storeId: h.storeId,
       make: h.device?.make || "",
       model: h.device?.model || "",
       status: h.device?.mobileStatus || "",
@@ -547,7 +579,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
   const kindOf = (j) => {
     if (status[j._id]) return status[j._id];                    // done / skipped in this call
     if (j.inQueue) return j.attempts > 0 ? "attempted" : "pending";
-        const att = attemptedOf(j);
+    const att = attemptedOf(j);
     if (att) return att.state === "unreachable" ? "closed" : "attempted";
     return reviewedOf(j).length ? "reviewed" : "other";
   };
@@ -810,6 +842,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
             <div className="fb-card mb-3">
               <div className="fb-job-head">
                 <span className="fb-job-no">{sel.jobSheetNo}</span>
+                <StoreChip id={sel.storeId} />
                 <span className={`badge ${KIND_BADGE[selKind][0]}`}>{KIND_BADGE[selKind][1]}</span>
               </div>
               <div className="fb-grid">
@@ -858,7 +891,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                     <div className="small mt-1">Next call: {fmtDT(a.nextCallAt)}</div>
                   )}
                   {a.state === "unreachable" && (
-                                        <div className="small mt-1 text-success fw-semibold">
+                    <div className="small mt-1 text-success fw-semibold">
                       ✔ Reviewed — closed as no response. Moved to the Done tab.
                     </div>
                   )}
@@ -868,7 +901,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                       📵 No response — close &amp; move to Done
                     </button>
                   )}
-                                    {!sel.inQueue && a.state === "open" && (
+                  {!sel.inQueue && a.state === "open" && (
                     <div className="small mt-1">Use the <b>Attempts</b> tab to call again.</div>
                   )}
                 </div>
@@ -1060,7 +1093,7 @@ const FeedbackPage = () => {
       customerName: f.customerName || "-",
       contact: f.contact || "",
       isDealer: !!f.isDealer,
-      jobs: [f.job],
+      jobs: [{ ...f.job, storeId: f.storeId }],
       oldestDays: f.job.daysOld || 0,
     });
   };
@@ -1173,7 +1206,7 @@ const FeedbackPage = () => {
                     {doneList.map((f) => (
                       <tr key={f._id}>
                         <td className="fw-semibold">{f.jobSheetNo}</td>
-                        <td>{f.customerName}</td>
+                        <td>{f.customerName} <StoreChip id={f.storeId} /></td>
                         <td>
                           {f.state === "internal" && <span className="badge bg-dark">🏢 Internal</span>}
                           {f.state === "skipped" && <span className="badge bg-secondary" title={f.skipReason}>Skipped</span>}
@@ -1226,6 +1259,7 @@ const FeedbackPage = () => {
                           <td>
                             {f.customerName}
                             {f.contact && <div className="small text-muted">{f.contact}</div>}
+                            <div className="mt-1"><StoreChip id={f.storeId} /></div>
                           </td>
                           <td>
                             <span className={`badge ${f.state === "unreachable" ? "bg-danger" : "bg-info text-dark"}`}>
@@ -1275,6 +1309,7 @@ const FeedbackPage = () => {
                       </div>
 
                       <div className="fbp-meta">
+                        {[...new Set(g.jobs.map((j) => String(j.storeId || "")))].map((sid) => <StoreChip key={sid} id={sid} />)}
                         <span className="fb-chip grey">⏱ oldest {g.oldestDays} days</span>
                         {g.isDealer && <span className="fb-chip amber">Dealer</span>}
                         {g.lastCalledAt && (
