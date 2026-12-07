@@ -30,9 +30,11 @@ const ACTIVE_KEYS = ["Received", "Diagnosing", "Repairing", "Ready"];
 // Reception status -> engineer status (initial mapping, engineer maathina apram freeze)
 const STATUS_ALIAS = { Received: "Received", Pending: "Repairing", Repaired: "Ready" };
 
-// Delivered mattum reception-la irundhu sync aagum
+// Engineer "Return" kudutha adhu final - job sheet la Delivered / Delivered NR/NA
+// nu maathunaalum Return tab-la thaan irukkum. Delivered mattum reception-la irundhu sync aagum
 const getEngineerStatus = (job) => {
   const ms = job.device?.mobileStatus;
+  if (job.engineerStatus === "Return") return "Return";
   if (ms === "Delivered" || ms === "Delivered NR/NA") return "Delivered";
   return job.engineerStatus || STATUS_ALIAS[ms] || "Received";
 };
