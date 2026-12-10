@@ -20,6 +20,7 @@ const UserAddition = ({ onClose }) => {
 
   const me = JSON.parse(sessionStorage.getItem("user") || "{}");
   const isAdmin = me.role === "admin";
+  const needsStore = isAdmin && (form.role === "storeManager" || form.role === "telecaller");
   const [stores, setStores] = useState([]);
 
   // ── SALES REP ──
@@ -50,8 +51,8 @@ const UserAddition = ({ onClose }) => {
     }
     try {
       setLoading(true);
-      if (form.role === "storeManager" && !form.storeId) {
-        alert("Select a store for the Store Manager");
+      if (needsStore && !form.storeId) {
+        alert("Select a store for this role");
         return;
       }
       await axios.post(`${API}/api/users`, { ...form, storeId: form.storeId || undefined });
@@ -106,6 +107,7 @@ const UserAddition = ({ onClose }) => {
     engineer: { bg: "#f0fdf4", border: "#22c55e", text: "#15803d", label: "🔧 Engineer" },
     admin: { bg: "#fef3c7", border: "#f59e0b", text: "#b45309", label: "⚙️ Admin" },
     storeManager: { bg: "#f5f3ff", border: "#8b5cf6", text: "#6d28d9", label: "🏬 Store Manager" },
+    telecaller: { bg: "#fff7ed", border: "#f97316", text: "#c2410c", label: "📞 Telecaller" },
   };
 
   // ---- UI only styles (no logic change) ----
@@ -243,6 +245,7 @@ const UserAddition = ({ onClose }) => {
                 >
                   <option value="user">👤 User (Reception)</option>
                   <option value="engineer">🔧 Engineer</option>
+                  <option value="telecaller">📞 Telecaller</option>
                   {isAdmin && <option value="storeManager">🏬 Store Manager</option>}
                   {isAdmin && <option value="admin">⚙️ Admin</option>}
                 </select>
@@ -251,16 +254,16 @@ const UserAddition = ({ onClose }) => {
               {isAdmin && form.role !== "admin" && (
                 <div style={S.group}>
                   <label style={S.label}>
-                    Store {form.role === "storeManager" ? "(required)" : ""}
+                    Store {needsStore ? "(required)" : ""}
                   </label>
                   <select
                     style={S.field}
                     value={form.storeId}
                     onChange={e => setForm({ ...form, storeId: e.target.value })}
                   >
-                    {form.role !== "storeManager" && <option value="">Current store (default)</option>}
-                    {form.role === "storeManager" && <option value="">— Select store —</option>}
-                    {stores.filter(s => !(s.isDefault && form.role !== "storeManager")).map(s => (
+                    {!needsStore && <option value="">Current store (default)</option>}
+                   {needsStore && <option value="">— Select store —</option>}
+                  {stores.filter(s => !(s.isDefault && !needsStore)).map(s => (
                       <option key={s._id} value={s._id}>
                         {s.name} ({s.city}){s.isDefault ? " – Main" : ""}
                       </option>

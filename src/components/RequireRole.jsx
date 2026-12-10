@@ -1,7 +1,7 @@
 import React from "react";
 import { Navigate } from "react-router-dom";
 
-const RequireRole = ({ children, feedback = false, adminOnly = false, cases = false, blockFeedbackOnly = false, engineerOnly = false }) => {
+const RequireRole = ({ children, feedback = false, adminOnly = false, cases = false, blockFeedbackOnly = false, engineerOnly = false, telecallerOnly = false }) => {
   const token = sessionStorage.getItem("token");
   const user = JSON.parse(sessionStorage.getItem("user") || "{}");
   const fa = user?.feedbackAccess || "none";
@@ -26,6 +26,16 @@ const RequireRole = ({ children, feedback = false, adminOnly = false, cases = fa
     if (!token || !user?.role) return <Navigate to="/" replace />;
     const ok = user.role === "admin" || (user.role === "user" && (!!user.linkedRep || fa !== "none"));
     if (!ok) return <Navigate to="/jobsheet" replace />;
+  }
+
+   if (telecallerOnly) {
+    if (!token) return <Navigate to="/" replace />;
+    if (user?.role !== "telecaller" && user?.role !== "admin") return <Navigate to="/jobsheet" replace />;
+  }
+
+  // Telecaller job sheet / reports pakkam poga koodadhu
+  if (blockFeedbackOnly && user?.role === "telecaller") {
+    return <Navigate to="/telecaller" replace />;
   }
 
   if (blockFeedbackOnly && user?.role === "user" && fa === "only") {

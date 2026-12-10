@@ -1313,6 +1313,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
       formData.append("idProofType", idProofType);
       if (idProofImage) formData.append("idProofImage", idProofImage);
       formData.append("createdBy", JSON.stringify({ username: user.username, role: user.role }));
+      if (entryId) formData.append("entryId", entryId);
 
       const res = await axios.post(`${API}/api/jobsheets`, formData, {
         headers: { "Content-Type": "multipart/form-data" }
@@ -1322,11 +1323,16 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
       fetchJobStats(); // puthu job sheet — top stats refresh aagum
 
       const next = await axios.get(`${API}/api/jobsheets/next-number`);
-      handleNew(next.data.next);
+            handleNew(next.data.next);
+      if (entryId) {
+        setEntryId("");
+        setLeadInfo(null);
+        navigate("/jobsheet/new", { replace: true });
+      }
 
     } catch (err) {
       console.error(err);
-      showToast("Save failed", "error");
+      showToast(err.response?.data?.message || "Save failed", "error");
     } finally {
       setSaving(false);
       savingRef.current = false;
@@ -1403,6 +1409,46 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
         .then(res => setJobSheetNo(res.data.next));
     }
   };
+
+  /* ================= TELECALLER LEAD PREFILL ================= */
+  const [entryId, setEntryId] = useState(() => new URLSearchParams(window.location.search).get("entry") || "");
+  const [leadInfo, setLeadInfo] = useState(null);
+
+  useEffect(() => {
+    if (!entryId || isEdit) return;
+    axios.get(`${API}/api/telecaller/${entryId}`)
+      .then((res) => {
+        const e = res.data;
+        setLeadInfo(e);
+        setCustomerName(e.customer?.name || "");
+        setContact(e.customer?.contact || "");
+        setEmail(e.customer?.email || "");
+        setDistrict(e.customer?.district || "");
+        setTaluk(e.customer?.taluk || "");
+        setMake(e.device?.make || "");
+        setModel(e.device?.model || "");
+        setVisualIssues(e.visualIssues?.length ? e.visualIssues : [""]);
+      })
+      .catch((err) => {
+        showToast(err.response?.data?.message || "Could not load telecaller lead", "error");
+        setEntryId("");
+        navigate("/telecaller-leads", { replace: true });
+      });
+  }, [entryId]);
+
+  const releaseLead = async () => {
+    if (!window.confirm("Release this lead back to Telecaller Leads? Entered details in this form will be cleared.")) return;
+    try {
+      await axios.put(`${API}/api/telecaller/${entryId}/release`);
+      handleNew();
+      setEntryId("");
+      setLeadInfo(null);
+      navigate("/telecaller-leads", { replace: true });
+    } catch (err) {
+      showToast(err.response?.data?.message || "Release failed", "error");
+    }
+  };
+
 
   /* ================= EDIT DATA ================= */
   useEffect(() => {
@@ -1753,6 +1799,20 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
               bg="#7C3AED"
             />
           </div>
+
+          {/* Telecaller lead banner */}
+          {leadInfo && !isEdit && (
+            <div style={{ marginBottom: 6, border: "1px solid #c7d2fe", background: "#eef2ff", borderRadius: 10, padding: "8px 14px", display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", fontSize: 13 }}>
+              <b style={{ color: "#4338ca" }}>📞 Telecaller Lead #{leadInfo.serialNo}</b>
+              <span>By: <b>{leadInfo.telecallerName || "—"}</b></span>
+              <span>Mode: <b>{leadInfo.deliveryMode === "walkin" ? "Walk-in" : "Courier"}</b></span>
+              {leadInfo.receivedByName ? <span>Received by: <b>{leadInfo.receivedByName}</b></span> : null}
+              {leadInfo.approxAmount ? <span>Approx told to customer: <b>₹{leadInfo.approxAmount}</b></span> : null}
+              {leadInfo.courierName ? <span>{leadInfo.courierName}{leadInfo.awb ? ` · ${leadInfo.awb}` : ""}</span> : null}
+              {leadInfo.pod?.url && <a href={leadInfo.pod.url} target="_blank" rel="noreferrer">View POD</a>}
+              <button type="button" className="btn btn-sm btn-outline-secondary" style={{ marginLeft: "auto" }} onClick={releaseLead}>Release lead</button>
+            </div>
+          )}
 
           {/* Job Sheet Info Bar */}
           <div className="card" style={{ marginBottom: "6px", border: "1px solid #eee", padding: "5px 16px", borderRadius: 10, boxShadow: "none" }}>
