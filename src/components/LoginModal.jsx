@@ -46,6 +46,8 @@ const LoginModal = ({ show, onClose }) => {
         navigate(`/engineer/${engineerPath}`);
       } else if (data.user.role === "user" && data.user.feedbackAccess === "only") {
         navigate("/feedback");          // ✅ NEW — Feedback only user
+      } else if (data.user.role === "telecaller") {
+        navigate("/telecaller");          // Telecaller → Telecaller page
       } else if (data.user.role === "admin") {
         navigate("/analytics");          // ✅ NEW — Admin → Analytics first
       } else {

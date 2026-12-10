@@ -1,9 +1,10 @@
 import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ChevronDown, LayoutList, Users, Database, FileBarChart, LogOut, Menu, X, Sparkles, PhoneCall, Inbox, BarChart3
+  ChevronDown, LayoutList, Users, Database, FileBarChart, LogOut, Menu, X, Sparkles, PhoneCall, PhoneIncoming, Inbox, BarChart3
 } from "lucide-react";
 import useCaseBadge from "../hooks/useCaseBadge";
+import useLeadBadge from "../hooks/useLeadBadge";
 import AdminMakeModal from "./popups/AdminMakeModal";
 import AdminModelModal from "./popups/AdminModelModal";
 import FaultPopup from "./popups/FaultPopup";
@@ -43,6 +44,8 @@ const JobSheetSidebar = () => {
   const canFeedback = role === "admin" || (role === "user" && fbAccess !== "none");
   const canCases = role === "admin" || (role === "user" && (!!user?.linkedRep || fbAccess !== "none"));
   const caseCount = useCaseBadge();
+  const canLeads = role === "admin" || role === "storeManager" || (role === "user" && !feedbackOnly);
+  const leadCount = useLeadBadge(canLeads);
 
   // Sidebar starts CLOSED (icons only). Hovering over it opens it automatically;
   // moving the mouse away closes it again — no click needed (see hover handlers below).
@@ -217,6 +220,41 @@ const JobSheetSidebar = () => {
               <Label>Job Sheet</Label>
             </div>
           )}
+
+          {canLeads && (
+            <div
+              title="Telecaller Leads"
+              onClick={() => { navigate("/telecaller-leads"); setMobileOpen(false); }}
+              onMouseEnter={() => setHovered("leads")}
+              onMouseLeave={() => setHovered("")}
+              style={itemStyle("leads")}
+            >
+              <span style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+                <PhoneIncoming size={18} />
+                {leadCount > 0 && (
+                  <span style={{
+                    position: "absolute", top: -7, right: -9, background: "#EF4444", color: "#fff",
+                    borderRadius: 10, fontSize: 9, fontWeight: 800, padding: "1px 5px",
+                  }}>{leadCount}</span>
+                )}
+              </span>
+              <Label>Telecaller Leads</Label>
+            </div>
+          )}
+
+          {(role === "admin" || role === "storeManager") && (
+            <div
+              title="Telecaller Report"
+              onClick={() => { navigate("/telecaller-report"); setMobileOpen(false); }}
+              onMouseEnter={() => setHovered("telereport")}
+              onMouseLeave={() => setHovered("")}
+              style={itemStyle("telereport")}
+            >
+              <FileBarChart size={18} style={{ flexShrink: 0 }} />
+              <Label>Telecaller Report</Label>
+            </div>
+          )}
+
 
           {canFeedback && (
             <div
