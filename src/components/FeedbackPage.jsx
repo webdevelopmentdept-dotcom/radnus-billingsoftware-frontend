@@ -600,6 +600,8 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
       deliveryDate: h.service?.deliveryDate || null,
       engineer: h.service?.engineer || "",
       serviceRep: h.service?.serviceRep || "",
+      rebills: h.rebillHistory || [],
+      rebillPending: !!h.rebillPending,
       inQueue: false,
     }));
   const allJobs = [...queueJobs, ...otherJobs].sort(byReceived);
@@ -834,6 +836,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                               <td>
                                 {h.jobSheetNo}
                                 {h.repeatOf && <div className="text-danger">🔁 repeat of {h.repeatOf}</div>}
+                                {h.rebillHistory?.length > 0 && <div className="text-warning">♻️ Rebilled ×{h.rebillHistory.length}</div>}
                               </td>
                               <td>{fmt(h.createdAt)}</td>
                               <td>{h.service?.deliveryDate ? fmt(h.service.deliveryDate) : "-"}</td>
@@ -883,6 +886,23 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                 <div className="fb-kv"><div className="k">Status</div><div className="v">{sel.status || "-"}</div></div>
                 <div className="fb-kv"><div className="k">Engineer</div><div className="v">{sel.engineer || "-"}</div></div>
                 <div className="fb-kv full"><div className="k">Service rep</div><div className="v"><RepName name={sel.serviceRep} /></div></div>
+                {(sel.rebills?.length > 0 || sel.rebillPending) && (
+                  <div className="fb-kv full">
+                    <div className="k mb-1">
+                      🔁 Rebill history ({sel.rebills?.length || 0})
+                      {sel.rebillPending && <span className="fb-chip amber ms-2">Rebill in progress</span>}
+                    </div>
+                    {(sel.rebills || []).map((r, i) => (
+                      <div key={i} className="fb-card small mb-1">
+                        <b>Rebill #{i + 1}</b> · {fmt(r.rebilledAt)} · by {r.rebilledBy || "-"}
+                        <div className="text-muted">
+                          Before rebill: {r.status || "-"} · Income ₹{r.income || 0} · Eng: {r.engineer || "-"} · Rep: {r.serviceRep || "-"}
+                          {r.deliveryDate ? ` · Delivered ${fmt(r.deliveryDate)}` : ""}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="fb-kv full">
                   <div className="k mb-1">Visual inspection (issues reported)</div>
                   {(sel.issues || []).length > 0 ? (
@@ -1080,6 +1100,7 @@ const FeedbackPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [lookup, setLookup] = useState(null);
   const [active, setActive] = useState(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -1097,7 +1118,7 @@ const FeedbackPage = () => {
       const [q, a, d] = await Promise.all([
         axios.get(`${API}/api/feedback/queue`, { params: { tab: queueTab, ...dateParams } }),
         axios.get(`${API}/api/feedback/attempts`),
-        tab === "done" ? axios.get(`${API}/api/feedback/done`) : Promise.resolve(null),
+        tab === "done" ? axios.get(`${API}/api/feedback/done`, { params: { q: search.trim() } }) : Promise.resolve(null),
       ]);
       setQueue(q.data);
       setAttemptList(a.data);
@@ -1107,13 +1128,24 @@ const FeedbackPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [tab, dateFrom, dateTo]);
+  }, [tab, dateFrom, dateTo, tab === "done" ? search : ""]);
 
   useEffect(() => {
     axios.get(`${API}/api/feedback/questions`).then((r) => setQuestions(r.data)).catch(() => { });
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setVisible(60); }, [tab, dateFrom, dateTo, search]);
+
+  useEffect(() => {
+    const s = search.trim();
+    if (s.length < 2 || tab === "done" || tab === "attempts") { setLookup(null); return; }
+    const t = setTimeout(() => {
+      axios.get(`${API}/api/feedback/lookup`, { params: { q: s } })
+        .then((r) => setLookup(r.data))
+        .catch(() => setLookup(null));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [search, tab]);
 
   const openAttempt = (f) => {
     if (!f.job) { alert("Job sheet not found"); return; }
@@ -1221,6 +1253,26 @@ const FeedbackPage = () => {
           {error && <div className="alert alert-danger py-2">{error}</div>}
           {loading && <div className="fbp-loading">Loading...</div>}
 
+          {lookup && tab !== "done" && tab !== "attempts" && (
+            <div className="fb-card mb-3 small">
+              {lookup.length === 0 ? (
+                <div>🔎 No job sheet found with number <b>{search.trim()}</b></div>
+              ) : lookup.map((r) => (
+                <div key={r.jobSheetNo} className="mb-2">
+                  <b>{r.jobSheetNo}</b> · {r.customerName} · {r.device} · <span className="badge bg-secondary">{r.status || "-"}</span>
+                  {r.inQueue ? (
+                    <div className="text-success">✅ In the <b>{r.tab}</b> tab queue</div>
+                  ) : (
+                    <div className="text-danger">
+                      ⚠️ Not in the feedback queue:
+                      <ul className="mb-0">{r.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* DONE TAB */}
           {tab === "done" ? (
             <div className="fbp-table-card">
@@ -1280,7 +1332,7 @@ const FeedbackPage = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {attemptList.map((f) => {
+                    {attemptList.filter((f) => !q || String(f.jobSheetNo || "").toLowerCase().includes(q) || String(f.customerName || "").toLowerCase().includes(q) || String(f.contact || "").includes(q)).map((f) => {
                       const list = f.callAttempts || [];
                       const last = list[list.length - 1];
                       return (
@@ -1383,7 +1435,7 @@ const FeedbackPage = () => {
               {!loading && groups.length === 0 && (
                 <div className="fbp-empty">
                   <div style={{ fontSize: 36 }}>🎉</div>
-                  No pending feedback in this tab
+                  {q ? `No customer matches "${search.trim()}" in this tab` : "No pending feedback in this tab"}
                 </div>
               )}
             </>

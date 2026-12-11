@@ -281,6 +281,7 @@ const TelecallerPage = () => {
                 const st = STATUS_STYLE[e.status] || STATUS_STYLE.draft;
                 const stale = e.status === "draft" && daysOld(e.createdAt) >= 3;
                 const editable = (e.status === "draft" || e.status === "awaiting") && !e.receivedAt;
+                const canEditReceived = e.status === "awaiting" && e.deliveryMode === "courier" && !!e.receivedAt;
                 return (
                   <tr key={e._id} style={{ borderTop: "1px solid #f1f5f9", background: stale ? "#fff7f7" : undefined }}>
                     <td data-label="S.No" style={{ padding: "10px 12px", fontWeight: 700 }}>{e.serialNo}</td>
@@ -338,6 +339,9 @@ const TelecallerPage = () => {
                         >
                           Re-schedule
                         </button>
+                      )}
+                      {canEditReceived && (
+                        <button style={{ ...btn("#e2e8f0", "#0f172a"), marginRight: 6 }} onClick={() => { setEditing(e); setFormOpen(true); }}>Edit</button>
                       )}
                       {e.deliveryMode === "courier" && e.status === "awaiting" && !e.receivedAt && (
                         <button style={{ ...btn("#f59e0b"), marginRight: 6 }} onClick={() => markReceived(e)}>Received</button>
@@ -438,7 +442,7 @@ const Modal = ({ title, onClose, children, width = 720 }) => (
 );
 
 /* ======================= SEARCHABLE MULTI SELECT ======================= */
-const SearchMultiSelect = ({ options, value, onChange, placeholder, hasError }) => {
+const SearchMultiSelect = ({ options, value, onChange, placeholder, hasError, onAdd }) => {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const boxRef = useRef(null);
@@ -451,11 +455,17 @@ const SearchMultiSelect = ({ options, value, onChange, placeholder, hasError }) 
 
   const filtered = options.filter((o) => o.toLowerCase().includes(text.trim().toLowerCase()));
   const toggle = (o) => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o]);
+  const addNew = async () => {
+    const n = text.trim();
+    if (!n || !onAdd) return;
+    const saved = await onAdd(n);
+    if (saved) { if (!value.includes(saved)) onChange([...value, saved]); setText(""); }
+  };
 
   const onKeyDown = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      if (filtered.length) { toggle(filtered[0]); setText(""); }
+      if (filtered.length) { toggle(filtered[0]); setText(""); } else if (onAdd) { addNew(); }
     } else if (e.key === "Backspace" && !text && value.length) {
       onChange(value.slice(0, -1));
     } else if (e.key === "Escape") {
@@ -497,7 +507,16 @@ const SearchMultiSelect = ({ options, value, onChange, placeholder, hasError }) 
           background: "#fff", border: "1px solid #d9dee7", borderRadius: 8, maxHeight: 220,
           overflowY: "auto", boxShadow: "0 8px 24px rgba(15,23,42,.15)",
         }}>
-          {filtered.length === 0 && <div style={{ padding: 10, color: "#94a3b8", fontSize: 13 }}>No match</div>}
+          {filtered.length === 0 && !onAdd && <div style={{ padding: 10, color: "#94a3b8", fontSize: 13 }}>No match</div>}
+          {onAdd && text.trim() && !options.some((o) => o.toLowerCase() === text.trim().toLowerCase()) && (
+            <div
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={addNew}
+              style={{ padding: "8px 12px", fontSize: 13.5, cursor: "pointer", color: "#16a34a", fontWeight: 700, borderBottom: "1px solid #f1f5f9" }}
+            >
+              ➕ Add "{text.trim()}" as new issue
+            </div>
+          )}
           {filtered.map((o) => {
             const on = value.includes(o);
             return (
@@ -514,6 +533,89 @@ const SearchMultiSelect = ({ options, value, onChange, placeholder, hasError }) 
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ======================= SEARCHABLE SINGLE SELECT ======================= */
+const SearchSelect = ({ options, value, onChange, placeholder, disabled, hasError, onAdd }) => {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    const h = (e) => {
+      if (boxRef.current && !boxRef.current.contains(e.target)) { setOpen(false); setText(""); }
+    };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  const q = text.trim().toLowerCase();
+  const filtered = options.filter((o) => o.toLowerCase().includes(q));
+  const exact = options.some((o) => o.toLowerCase() === q);
+
+  const pick = (o) => { onChange(o); setText(""); setOpen(false); };
+  const addNew = async () => {
+    const n = text.trim();
+    if (!n || !onAdd) return;
+    const saved = await onAdd(n);
+    if (saved) pick(saved);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (filtered.length) pick(filtered[0]);
+      else if (onAdd && q) addNew();
+    } else if (e.key === "Escape") {
+      setOpen(false); setText("");
+    }
+  };
+
+  return (
+    <div ref={boxRef} style={{ position: "relative" }}>
+      <input
+        style={{ ...input, borderColor: hasError ? "#dc2626" : "#d9dee7", paddingRight: 30, cursor: disabled ? "not-allowed" : "text" }}
+        disabled={disabled}
+        value={open ? text : value || ""}
+        placeholder={open && value ? value : placeholder}
+        onFocus={() => { setOpen(true); setText(""); }}
+        onChange={(e) => { setText(e.target.value); setOpen(true); }}
+        onKeyDown={onKeyDown}
+      />
+      <span style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#64748b", fontSize: 12 }}>▾</span>
+      {open && !disabled && (
+        <div style={{
+          position: "absolute", zIndex: 20, left: 0, right: 0, top: "100%", marginTop: 4,
+          background: "#fff", border: "1px solid #d9dee7", borderRadius: 8, maxHeight: 220,
+          overflowY: "auto", boxShadow: "0 8px 24px rgba(15,23,42,.15)",
+        }}>
+          {onAdd && q && !exact && (
+            <div
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={addNew}
+              style={{ padding: "8px 12px", fontSize: 13.5, cursor: "pointer", color: "#16a34a", fontWeight: 700, borderBottom: "1px solid #f1f5f9" }}
+            >
+              ➕ Add "{text.trim()}" as new
+            </div>
+          )}
+          {filtered.length === 0 && !(onAdd && q) && <div style={{ padding: 10, color: "#94a3b8", fontSize: 13 }}>No match</div>}
+          {filtered.map((o) => (
+            <div
+              key={o}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(o)}
+              style={{
+                padding: "8px 12px", fontSize: 13.5, cursor: "pointer",
+                background: o === value ? "#eef2ff" : "#fff", color: o === value ? "#4338ca" : "#0f172a", fontWeight: o === value ? 700 : 500,
+              }}
+            >
+              {o}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -564,6 +666,64 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
   const inp = (k) => ({ ...input, borderColor: errors[k] ? "#dc2626" : "#d9dee7" });
   const err = (k) => errors[k] && <div style={errText}>{errors[k]}</div>;
 
+  /* ---- add new make / model / issue (saves to the shared master lists) ---- */
+  const addMake = async () => {
+    const val = (window.prompt("New make name:") || "").trim();
+    if (!val) return;
+    try {
+      const r = await axios.post(`${API}/api/makes`, { name: val });
+      const saved = r.data?.data;
+      if (!saved) return;
+      setMakes((m) => (m.some((x) => x.name === saved.name) ? m : [...m, saved].sort((a, b) => a.name.localeCompare(b.name))));
+      setForm((f) => ({ ...f, make: saved.name, model: "" }));
+      setErrors((x) => ({ ...x, make: undefined }));
+    } catch (e) { alert(e.response?.data?.message || "Could not add make"); }
+  };
+
+  const addModel = async () => {
+    if (!form.make) return;
+    const val = (window.prompt(`New model name for ${form.make}:`) || "").trim();
+    if (!val) return;
+    try {
+      const r = await axios.post(`${API}/api/models`, { name: val, make: form.make });
+      const saved = r.data?.data;
+      if (!saved) return;
+      setModels((m) => (m.some((x) => x.name === saved.name) ? m : [...m, saved]));
+      set("model", saved.name);
+    } catch (e) { alert(e.response?.data?.message || "Could not add model"); }
+  };
+
+    const addMakeByName = async (val) => {
+    try {
+      const r = await axios.post(`${API}/api/makes`, { name: val });
+      const saved = r.data?.data;
+      if (!saved) return null;
+      setMakes((m) => (m.some((x) => x.name === saved.name) ? m : [...m, saved].sort((a, b) => a.name.localeCompare(b.name))));
+      return saved.name;
+    } catch (e) { alert(e.response?.data?.message || "Could not add make"); return null; }
+  };
+
+  const addModelByName = async (val) => {
+    if (!form.make) return null;
+    try {
+      const r = await axios.post(`${API}/api/models`, { name: val, make: form.make });
+      const saved = r.data?.data;
+      if (!saved) return null;
+      setModels((m) => (m.some((x) => x.name === saved.name) ? m : [...m, saved]));
+      return saved.name;
+    } catch (e) { alert(e.response?.data?.message || "Could not add model"); return null; }
+  };
+
+  const addIssue = async (name) => {
+    try {
+      const r = await axios.post(`${API}/api/faults`, { name });
+      const saved = r.data;
+      if (!saved?.name) return null;
+      setFaults((f) => (f.some((x) => x.name === saved.name) ? f : [...f, saved]));
+      return saved.name;
+    } catch (e) { alert(e.response?.data?.message || "Could not add issue"); return null; }
+  };
+
   useEffect(() => {
     axios.get(`${API}/api/districts`).then((r) => setDistricts(r.data || [])).catch(() => { });
     axios.get(`${API}/api/makes`).then((r) => setMakes(r.data || [])).catch(() => { });
@@ -600,7 +760,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
     if (!form.taluk) e.taluk = "Select taluk";
 
     const email = form.email.trim();
-    if (!email) e.email = "Email ID is required";
+    if (!email) { /* optional */ }
     else if (!EMAIL_RE.test(email)) e.email = "Enter a valid email ID";
 
     if (!form.make) e.make = "Select make";
@@ -686,11 +846,13 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
         </div>
         <div>
           <label style={label}>District *</label>
-          <select style={inp("district")} value={form.district}
-            onChange={(e) => { setForm((f) => ({ ...f, district: e.target.value, taluk: "" })); setErrors((x) => ({ ...x, district: undefined })); }}>
-            <option value="">Select district</option>
-            {districts.map((d) => <option key={d._id || d.name} value={d.name}>{d.name}</option>)}
-          </select>
+                    <SearchSelect
+            options={districts.map((d) => d.name)}
+            value={form.district}
+            placeholder="Select district"
+            hasError={!!errors.district}
+            onChange={(v) => { setForm((f) => ({ ...f, district: v, taluk: "" })); setErrors((x) => ({ ...x, district: undefined })); }}
+          />
           {err("district")}
         </div>
         <div>
@@ -702,25 +864,37 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           {err("taluk")}
         </div>
         <div>
-          <label style={label}>Email ID *</label>
+          <label style={label}>Email ID (optional)</label>
           <input style={inp("email")} type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="name@example.com" />
           {err("email")}
         </div>
         <div>
           <label style={label}>Make *</label>
-          <select style={inp("make")} value={form.make}
-            onChange={(e) => { setForm((f) => ({ ...f, make: e.target.value, model: "" })); setErrors((x) => ({ ...x, make: undefined })); }}>
-            <option value="">Select make</option>
-            {makes.map((m) => <option key={m._id || m.name} value={m.name}>{m.name}</option>)}
-          </select>
+                    <SearchSelect
+            options={makes.map((m) => m.name)}
+            value={form.make}
+            placeholder="Select make"
+            hasError={!!errors.make}
+            onAdd={addMakeByName}
+            onChange={(v) => {
+              if (v === form.make) return;
+              setForm((f) => ({ ...f, make: v, model: "" }));
+              setErrors((x) => ({ ...x, make: undefined }));
+            }}
+          />
           {err("make")}
         </div>
         <div>
           <label style={label}>Model *</label>
-          <select style={inp("model")} value={form.model} disabled={!form.make} onChange={(e) => set("model", e.target.value)}>
-            <option value="">{form.make ? "Select model" : "Select make first"}</option>
-            {models.map((m) => <option key={m._id || m.name} value={m.name}>{m.name}</option>)}
-          </select>
+                    <SearchSelect
+            options={models.map((m) => m.name)}
+            value={form.model}
+            disabled={!form.make}
+            placeholder={form.make ? "Select model" : "Select make first"}
+            hasError={!!errors.model}
+            onAdd={addModelByName}
+            onChange={(v) => set("model", v)}
+          />
           {err("model")}
         </div>
         <div>
@@ -738,6 +912,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           value={form.visualIssues}
           onChange={(v) => set("visualIssues", v)}
           placeholder="Search issue…"
+          onAdd={addIssue}
           hasError={!!errors.visualIssues}
         />
         {err("visualIssues")}
