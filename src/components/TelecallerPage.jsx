@@ -357,6 +357,15 @@ const TelecallerPage = () => {
                           <button style={btn("#fee2e2", "#b91c1c")} onClick={() => cancelEntry(e)}>Cancel</button>
                         </>
                       )}
+                                            {!editable && !(e.deliveryMode === "walkin" && e.status === "awaiting") && !(e.deliveryMode === "courier" && e.status === "awaiting" && !e.receivedAt) && (
+                        <span style={{ fontSize: 12.5, color: "#64748b" }}>
+                          {e.status === "completed" && `✅ Job sheet created${e.jobSheetNo ? ` (${e.jobSheetNo})` : ""}`}
+                          {e.status === "taken" && "🔒 Taken by billing"}
+                          {e.status === "cancelled" && "✖ Cancelled"}
+                          {e.status === "expired" && "⌛ Expired"}
+                          {e.status === "awaiting" && e.receivedAt && "📦 Received, with billing"}
+                        </span>
+                      )}
                       {e.pod?.url && (
                         <a href={e.pod.url} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontSize: 12 }}>View POD</a>
                       )}
@@ -745,6 +754,8 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
       .then((r) => setModels(r.data || [])).catch(() => setModels([]));
   }, [form.make]);
 
+  const full = form.deliveryMode === "courier";   // walk-in: only name + phone mandatory
+
   const validate = () => {
     const e = {};
     const name = form.name.trim();
@@ -756,24 +767,24 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
     if (!contact) e.contact = "Contact number is required";
     else if (!MOBILE_RE.test(contact)) e.contact = "Enter a valid 10-digit mobile number (starts with 6-9)";
 
-    if (!form.district) e.district = "Select district";
-    if (!form.taluk) e.taluk = "Select taluk";
+    if (full && !form.district) e.district = "Select district";
+    if (full && !form.taluk) e.taluk = "Select taluk";
 
     const email = form.email.trim();
     if (!email) { /* optional */ }
     else if (!EMAIL_RE.test(email)) e.email = "Enter a valid email ID";
 
-    if (!form.make) e.make = "Select make";
-    if (!form.model) e.model = "Select model";
-    if (form.visualIssues.length === 0) e.visualIssues = "Select at least one issue";
+    if (full && !form.make) e.make = "Select make";
+    if (full && !form.model) e.model = "Select model";
+    if (full && form.visualIssues.length === 0) e.visualIssues = "Select at least one issue";
 
     const amt = Number(form.approxAmount);
-    if (String(form.approxAmount).trim() === "") e.approxAmount = "Approx amount is required";
+    if (String(form.approxAmount).trim() === "") { if (full) e.approxAmount = "Approx amount is required"; }
     else if (isNaN(amt) || amt <= 0) e.approxAmount = "Amount must be greater than 0";
     else if (amt > 1000000) e.approxAmount = "Amount looks too high";
 
     if (form.deliveryMode === "walkin") {
-      if (!form.expectedDate) e.expectedDate = "Expected visit date is required";
+        if (!form.expectedDate) { /* optional, defaults to today */ }
       else if (form.expectedDate < todayStr()) e.expectedDate = "Date cannot be in the past";
     }
     return e;
@@ -832,6 +843,29 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
         </div>
       )}
 
+      <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+        {[["walkin", "🚶 Walk-in"], ["courier", "📦 Courier"]].map(([v, l]) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => set("deliveryMode", v)}
+            style={{
+              flex: 1, padding: "10px 14px", borderRadius: 10, fontWeight: 700, fontSize: 14, cursor: "pointer",
+              border: form.deliveryMode === v ? "2px solid #4f46e5" : "1px solid #d9dee7",
+              background: form.deliveryMode === v ? "#eef2ff" : "#fff",
+              color: form.deliveryMode === v ? "#4338ca" : "#0f172a",
+            }}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      {!full && (
+        <div style={{ fontSize: 12.5, color: "#64748b", marginBottom: 12 }}>
+          Walk-in: only Name and Contact No are required. Other details can be filled when the customer arrives.
+        </div>
+      )}
+
       <div style={grid}>
         <div>
           <label style={label}>Customer Name *</label>
@@ -845,7 +879,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           {err("contact")}
         </div>
         <div>
-          <label style={label}>District *</label>
+          <label style={label}>District{full ? " *" : ""}</label>
                     <SearchSelect
             options={districts.map((d) => d.name)}
             value={form.district}
@@ -856,7 +890,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           {err("district")}
         </div>
         <div>
-          <label style={label}>Taluk *</label>
+          <label style={label}>Taluk{full ? " *" : ""}</label>
           <select style={inp("taluk")} value={form.taluk} disabled={!form.district} onChange={(e) => set("taluk", e.target.value)}>
             <option value="">{form.district ? "Select taluk" : "Select district first"}</option>
             {taluks.map((t) => <option key={t._id || t.name} value={t.name}>{t.name}</option>)}
@@ -869,7 +903,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           {err("email")}
         </div>
         <div>
-          <label style={label}>Make *</label>
+          <label style={label}>Make{full ? " *" : ""}</label>
                     <SearchSelect
             options={makes.map((m) => m.name)}
             value={form.make}
@@ -885,7 +919,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           {err("make")}
         </div>
         <div>
-          <label style={label}>Model *</label>
+          <label style={label}>Model{full ? " *" : ""}</label>
                     <SearchSelect
             options={models.map((m) => m.name)}
             value={form.model}
@@ -898,7 +932,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
           {err("model")}
         </div>
         <div>
-          <label style={label}>Approx Amount (told to customer) ₹ *</label>
+          <label style={label}>Approx Amount (told to customer) ₹{full ? " *" : ""}</label>
           <input style={inp("approxAmount")} type="number" min="1" value={form.approxAmount}
             onChange={(e) => set("approxAmount", e.target.value)} placeholder="Amount" />
           {err("approxAmount")}
@@ -906,7 +940,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
       </div>
 
       <div style={{ marginTop: 16 }}>
-        <label style={label}>Issues * <span style={{ fontWeight: 400, color: "#94a3b8" }}>(type to search, select one or more)</span></label>
+        <label style={label}>Issues{full ? " *" : ""} <span style={{ fontWeight: 400, color: "#94a3b8" }}>(type to search, select one or more)</span></label>
         <SearchMultiSelect
           options={faults.map((f) => f.name)}
           value={form.visualIssues}
@@ -919,13 +953,13 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
       </div>
 
       <div style={{ marginTop: 16, ...grid }}>
-        <div>
+        {/* <div>
           <label style={label}>Delivery Mode *</label>
           <select style={input} value={form.deliveryMode} onChange={(e) => set("deliveryMode", e.target.value)}>
             <option value="courier">Courier (POD later)</option>
             <option value="walkin">Walk-in (customer will come)</option>
           </select>
-        </div>
+        </div> */}
         <div>
           <label style={label}>Transfer to Store <span style={{ fontWeight: 400, color: "#94a3b8" }}>(optional)</span></label>
           <select style={input} value={form.transferStoreId} onChange={(e) => set("transferStoreId", e.target.value)}>
@@ -938,7 +972,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
 
         {form.deliveryMode === "walkin" && (
           <div>
-            <label style={label}>Expected Visit Date *</label>
+            <label style={label}>Expected Visit Date <span style={{ fontWeight: 400, color: "#94a3b8" }}>(optional)</span></label>
             <input style={inp("expectedDate")} type="date" min={todayStr()} value={form.expectedDate} onChange={(e) => set("expectedDate", e.target.value)} />
             {err("expectedDate")}
           </div>
