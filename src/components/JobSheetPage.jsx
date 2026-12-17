@@ -557,6 +557,8 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
   const [warranty, setWarranty] = useState("No Warranty");
   const [pattern, setPattern] = useState("");
   const [mobileStatus, setMobileStatus] = useState("");
+  const [nrnaReason, setNrnaReason] = useState("");
+  const [nrnaNote, setNrnaNote] = useState("");
   const [idProofType, setIdProofType] = useState("");
   const [idProofImage, setIdProofImage] = useState(null);
   const [idProofPreview, setIdProofPreview] = useState(null);
@@ -1109,18 +1111,11 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
   };
 
   /* ================= UPDATE ================= */
-  // ================= DUPLICATE-SUBMIT GUARD (NEW) =================
-  // 🔴 ROOT CAUSE OF THE JS-598 6x DUPLICATE BUG: this function previously had ZERO
-  // protection against being called twice — no state guard, no ref guard, no disabled
-  // button while the request was in flight. If "Update" got clicked twice quickly
-  // (slow network, accidental double tap, or a stuck spinner tempting a second click),
-  // two PUT /api/jobsheets/:id requests fired at almost the same instant. Both read the
-  // SAME "before" revenueEntries from the DB, both computed their own "today's entry",
-  // and both wrote it back — the second write didn't know about the first, so instead
-  // of one row for the day you got extra duplicate rows. Guarding here with a
-  // synchronous ref (updatingRef) closes that race window completely — the second
-  // click is rejected before any network call is even made.
   const handleUpdate = async () => {
+    if (mobileStatus === "Delivered NR/NA" && !nrnaReason) {
+      showToast("Select a reason for Delivered NR/NA", "warning");
+      return;
+    }
     if (updating || updatingRef.current) return;
     updatingRef.current = true;
     setUpdating(true);
@@ -1161,7 +1156,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
         const formData = new FormData();
         formData.append("jobSheetNo", jobSheetNo);
         formData.append("customer", JSON.stringify({ name: customerName, contact, altContact, email, district, taluk }));
-        formData.append("device", JSON.stringify({ make: make === "__custom" ? customMake : make, model: model === "__custom" ? customModel : model, imei: isDeadPhone ? "DEAD" : imei, warranty, pattern, mobileStatus: statusToSend }));
+        formData.append("device", JSON.stringify({ make: make === "__custom" ? customMake : make, model: model === "__custom" ? customModel : model, imei: isDeadPhone ? "DEAD" : imei, warranty, pattern, mobileStatus: statusToSend, nrnaReason: statusToSend === "Delivered NR/NA" ? nrnaReason : "", nrnaNote: statusToSend === "Delivered NR/NA" ? nrnaNote : "" }));
         formData.append("physicalCondition", JSON.stringify(physicalCondition.filter(v => v !== "__custom")));
         formData.append("accessories", JSON.stringify(accessories.filter(v => v !== "__custom")));
         formData.append("advanceItems", JSON.stringify(advanceItems));
@@ -1239,7 +1234,11 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
 
   /* ================= SAVE ================= */
 
-  const handleSave = async () => {
+ const handleSave = async () => {
+    if (mobileStatus === "Delivered NR/NA" && !nrnaReason) {
+      showToast("Select a reason for Delivered NR/NA", "warning");
+      return;
+    }
 
     // ================= DUPLICATE-SUBMIT GUARD (STRENGTHENED) =================
     // Old code only checked `if (saving) return;` — state-only guard, vulnerable to the
@@ -1285,7 +1284,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
       const formData = new FormData();
       formData.append("jobSheetNo", jobSheetNo);
       formData.append("customer", JSON.stringify({ name: customerName, contact, altContact, email, district, taluk }));
-      formData.append("device", JSON.stringify({ make: make === "__custom" ? customMake : make, model: model === "__custom" ? customModel : model, imei: isDeadPhone ? "DEAD" : imei, warranty, pattern, mobileStatus }));
+      formData.append("device", JSON.stringify({ make: make === "__custom" ? customMake : make, model: model === "__custom" ? customModel : model, imei: isDeadPhone ? "DEAD" : imei, warranty, pattern, mobileStatus, nrnaReason: mobileStatus === "Delivered NR/NA" ? nrnaReason : "", nrnaNote: mobileStatus === "Delivered NR/NA" ? nrnaNote : "" }));
       formData.append("physicalCondition", JSON.stringify(physicalCondition.filter(v => v !== "__custom")));
       formData.append("accessories", JSON.stringify(accessories.filter(v => v !== "__custom")));
       formData.append("advanceItems", JSON.stringify(advanceItems));
@@ -1413,6 +1412,44 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
   /* ================= TELECALLER LEAD PREFILL ================= */
   const [entryId, setEntryId] = useState(() => new URLSearchParams(window.location.search).get("entry") || "");
   const [leadInfo, setLeadInfo] = useState(null);
+  const [leadMatches, setLeadMatches] = useState([]);
+  const [leadBusy, setLeadBusy] = useState(false);
+
+  useEffect(() => {
+    if (isEdit || entryId) { setLeadMatches([]); return; }
+    const digits = String(contact || "").replace(/\D/g, "").slice(-10);
+    const nm = String(customerName || "").trim();
+    if (digits.length < 10 && nm.length < 3) { setLeadMatches([]); return; }
+    const t = setTimeout(() => {
+      axios.get(`${API}/api/telecaller/match`, { params: { contact: digits, name: nm } })
+        .then((res) => setLeadMatches(res.data?.items || []))
+        .catch(() => setLeadMatches([]));
+    }, 500);
+    return () => clearTimeout(t);
+  }, [contact, customerName, isEdit, entryId]);
+
+  const takeMatchedLead = async (lead) => {
+    try {
+      setLeadBusy(true);
+      await axios.put(`${API}/api/telecaller/${lead._id}/take`);
+      setLeadMatches([]);
+      setEntryId(lead._id);   // already irukkura prefill effect lead-ah load pannum
+      navigate(`/jobsheet/new?entry=${lead._id}`, { replace: true });
+    } catch (err) {
+      showToast(err.response?.data?.message || "Could not take this lead", "error");
+    } finally {
+      setLeadBusy(false);
+    }
+  };
+
+    // Existing job sheet open pannumbodhu, idhu endha telecaller lead-la vandhadhu nu paaru (read-only)
+  const [editLead, setEditLead] = useState(null);
+  useEffect(() => {
+    if (!isEdit || !editData?._id) { setEditLead(null); return; }
+    axios.get(`${API}/api/telecaller/by-jobsheet/${editData._id}`)
+      .then((res) => setEditLead(res.data || null))
+      .catch(() => setEditLead(null));
+  }, [isEdit, editData?._id]);
 
   useEffect(() => {
     if (!entryId || isEdit) return;
@@ -1482,6 +1519,8 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
     setIdProofPreview(editData.idProofImage || "");
     setMobileStatus(editData.device?.mobileStatus || "");
     originalStatusRef.current = editData.device?.mobileStatus || "";
+    setNrnaReason(editData.device?.nrnaReason || "");
+    setNrnaNote(editData.device?.nrnaNote || "");
 
     const rawAdvDate = editData.service?.advanceDate;
     if (rawAdvDate) {
@@ -1799,6 +1838,41 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
               bg="#7C3AED"
             />
           </div>
+
+          {/* Telecaller lead banner (existing job sheet) */}
+          {isEdit && editLead && (
+            <div style={{ marginBottom: 6, border: "1px solid #c7d2fe", background: "#eef2ff", borderRadius: 10, padding: "8px 14px", display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", fontSize: 13 }}>
+              <b style={{ color: "#4338ca" }}>📞 From Telecaller Lead #{editLead.serialNo}</b>
+              <span>By: <b>{editLead.telecallerName || "—"}</b></span>
+              <span>Mode: <b>{editLead.deliveryMode === "walkin" ? "Walk-in" : "Courier"}</b></span>
+              {editLead.receivedByName ? <span>Received by: <b>{editLead.receivedByName}</b></span> : null}
+              {editLead.approxAmount ? <span>Approx told to customer: <b>₹{editLead.approxAmount}</b></span> : null}
+              {editLead.courierName ? <span>{editLead.courierName}{editLead.awb ? ` · ${editLead.awb}` : ""}</span> : null}
+              {editLead.pod?.url && <a href={editLead.pod.url} target="_blank" rel="noreferrer">View POD</a>}
+            </div>
+          )}
+
+          {!isEdit && !entryId && leadMatches.length > 0 && (
+            <div style={{ marginBottom: 6, border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 10, padding: "8px 14px", fontSize: 13 }}>
+              <b style={{ color: "#b45309" }}>📞 A Telecaller lead already exists for this customer. Take it?</b>
+              {leadMatches.map((m) => (
+                <div key={m._id} style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", marginTop: 6 }}>
+                  <span><b>#{m.serialNo}</b> · {m.customer?.name} · {m.customer?.contact}</span>
+                  <span>{[m.device?.make, m.device?.model].filter(Boolean).join(" ")}</span>
+                  <span>{m.deliveryMode === "walkin" ? "Walk-in" : "Courier"}{m.expectedDate ? ` · ${new Date(m.expectedDate).toLocaleDateString("en-GB")}` : ""}</span>
+                  {m.approxAmount ? <span>Approx ₹{m.approxAmount}</span> : null}
+                  <span>By: {m.telecallerName || "—"}</span>
+                  {m.canTake ? (
+                    <button type="button" className="btn btn-sm btn-primary" style={{ marginLeft: "auto" }} disabled={leadBusy} onClick={() => takeMatchedLead(m)}>
+                      Take this lead
+                    </button>
+                  ) : (
+                    <span style={{ marginLeft: "auto", color: "#b45309" }}>Courier not received yet</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Telecaller lead banner */}
           {leadInfo && !isEdit && (
@@ -2282,6 +2356,29 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
                           </select>
                         </Field>
                       </div>
+                                            {mobileStatus === "Delivered NR/NA" && (
+                        <div className="col-md-6">
+                          <Field label="NR/NA Reason" required>
+                            <select
+                              className="form-select form-select-sm"
+                              value={nrnaReason}
+                              onChange={(e) => setNrnaReason(e.target.value)}
+                            >
+                              <option value="">Select reason</option>
+                              <option value="Price high">Price high</option>
+                              <option value="Not repairable">Not repairable</option>
+                              <option value="Customer declined">Customer declined</option>
+                              <option value="Other">Other</option>
+                            </select>
+                            <input
+                              className="form-control form-control-sm mt-1"
+                              placeholder="Note (optional)"
+                              value={nrnaNote}
+                              onChange={(e) => setNrnaNote(e.target.value)}
+                            />
+                          </Field>
+                        </div>
+                      )}
                       <div className="col-md-6">
                         <Field label="Warranty">
                           <select

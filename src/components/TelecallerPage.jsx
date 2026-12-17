@@ -119,7 +119,7 @@ const TelecallerPage = () => {
   const [counts, setCounts] = useState({ draft: 0, awaiting: 0, completed: 0 });
   const [loading, setLoading] = useState(false);
   const [storeName, setStoreName] = useState("");
-  const [stats, setStats] = useState({ today: 0, month: 0 });
+  const [stats, setStats] = useState({ today: 0, month: 0, returnedMonth: 0 });
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [resched, setResched] = useState(null);
@@ -134,7 +134,7 @@ const TelecallerPage = () => {
       const res = await axios.get(`${API}/api/telecaller/mine`, { params: { tab, q, from, to } });
       setItems(res.data.items || []);
       setCounts(res.data.counts || { draft: 0, awaiting: 0, completed: 0 });
-      setStats(res.data.stats || { today: 0, month: 0 });
+      setStats(res.data.stats || { today: 0, month: 0, returnedMonth: 0 });
     } catch (err) {
       console.error(err);
     } finally {
@@ -200,7 +200,7 @@ const TelecallerPage = () => {
 
         {/* quick stats */}
         <div className="tc-stats" style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 14 }}>
-          {[["Completed today", stats.today, "#15803d"], ["Completed this month", stats.month, "#4f46e5"]].map(([l, v, c]) => (
+          {[["Completed today", stats.today, "#15803d"], ["Completed this month", stats.month, "#4f46e5"], ["Returned this month", stats.returnedMonth || 0, "#dc2626"]].map(([l, v, c]) => (
             <div key={l} style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "10px 18px", minWidth: 170 }}>
               <div style={{ fontSize: 12, color: "#64748b", fontWeight: 700 }}>{l}</div>
               <div style={{ fontSize: 26, fontWeight: 800, color: c }}>{v}</div>
@@ -283,7 +283,7 @@ const TelecallerPage = () => {
                 const editable = (e.status === "draft" || e.status === "awaiting") && !e.receivedAt;
                 const canEditReceived = e.status === "awaiting" && e.deliveryMode === "courier" && !!e.receivedAt;
                 return (
-                  <tr key={e._id} style={{ borderTop: "1px solid #f1f5f9", background: stale ? "#fff7f7" : undefined }}>
+                  <tr key={e._id} style={{ borderTop: "1px solid #f1f5f9", background: (stale || e.returned) ? "#fff7f7" : undefined }}>
                     <td data-label="S.No" style={{ padding: "10px 12px", fontWeight: 700 }}>{e.serialNo}</td>
                     <td data-label="Customer" style={{ padding: "10px 12px" }}>
                       <div style={{ fontWeight: 600 }}>{e.customer?.name}</div>
@@ -321,6 +321,30 @@ const TelecallerPage = () => {
                           <div style={{ color: "#dc2626", fontSize: 12, marginTop: 3 }}>⚠ Courier not received in {daysOld(e.podAt)} days</div>
                         )}
                         {e.status === "completed" && e.jobSheetNo && <div style={{ fontSize: 12, color: "#15803d" }}>{e.jobSheetNo}</div>}
+                        {e.status === "completed" && e.jobStatus && (() => {
+                          const c = ({
+                            Received: ["#e0f2fe", "#0369a1"],
+                            Pending: ["#fef3c7", "#b45309"],
+                            Repaired: ["#dcfce7", "#15803d"],
+                            Delivered: ["#d1fae5", "#047857"],
+                            "Delivered NR/NA": ["#fee2e2", "#b91c1c"],
+                            Cancelled: ["#f1f5f9", "#475569"],
+                          })[e.jobStatus] || ["#f1f5f9", "#475569"];
+                          return (
+                            <div style={{ marginTop: 4 }}>
+                              <span style={{ background: c[0], color: c[1], padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>
+                                🛠 {e.jobStatus}
+                              </span>
+                            </div>
+                          );
+                        })()}
+                        {e.returned && (
+                          <div style={{ marginTop: 4 }}>
+                            <span style={{ background: "#fee2e2", color: "#b91c1c", padding: "3px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700 }}>
+                              ↩ Returned
+                            </span>
+                          </div>
+                        )}
                         {e.deliveryMode === "courier" && e.receivedAt && e.status !== "completed" && (
                           <div style={{ fontSize: 12, color: "#166534", marginTop: 3 }}>
                             ✓ Received by <b>{e.receivedByName || "—"}</b>
@@ -357,9 +381,15 @@ const TelecallerPage = () => {
                           <button style={btn("#fee2e2", "#b91c1c")} onClick={() => cancelEntry(e)}>Cancel</button>
                         </>
                       )}
-                                            {!editable && !(e.deliveryMode === "walkin" && e.status === "awaiting") && !(e.deliveryMode === "courier" && e.status === "awaiting" && !e.receivedAt) && (
+                      {!editable && !(e.deliveryMode === "walkin" && e.status === "awaiting") && !(e.deliveryMode === "courier" && e.status === "awaiting" && !e.receivedAt) && (
                         <span style={{ fontSize: 12.5, color: "#64748b" }}>
-                          {e.status === "completed" && `✅ Job sheet created${e.jobSheetNo ? ` (${e.jobSheetNo})` : ""}`}
+                          {e.status === "completed" && !e.returned && `✅ Job sheet created${e.jobSheetNo ? ` (${e.jobSheetNo})` : ""}`}
+                          {e.status === "completed" && e.returned && (
+                            <span style={{ color: "#b91c1c" }}>
+                              ↩ Returned{e.returnReason ? ` – ${e.returnReason}` : ""}
+                              {e.returnNote && <div style={{ fontSize: 11.5, color: "#64748b", whiteSpace: "normal" }}>{e.returnNote}</div>}
+                            </span>
+                          )}
                           {e.status === "taken" && "🔒 Taken by billing"}
                           {e.status === "cancelled" && "✖ Cancelled"}
                           {e.status === "expired" && "⌛ Expired"}
@@ -702,7 +732,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
     } catch (e) { alert(e.response?.data?.message || "Could not add model"); }
   };
 
-    const addMakeByName = async (val) => {
+  const addMakeByName = async (val) => {
     try {
       const r = await axios.post(`${API}/api/makes`, { name: val });
       const saved = r.data?.data;
@@ -784,7 +814,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
     else if (amt > 1000000) e.approxAmount = "Amount looks too high";
 
     if (form.deliveryMode === "walkin") {
-        if (!form.expectedDate) { /* optional, defaults to today */ }
+      if (!form.expectedDate) { /* optional, defaults to today */ }
       else if (form.expectedDate < todayStr()) e.expectedDate = "Date cannot be in the past";
     }
     return e;
@@ -880,7 +910,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
         </div>
         <div>
           <label style={label}>District{full ? " *" : ""}</label>
-                    <SearchSelect
+          <SearchSelect
             options={districts.map((d) => d.name)}
             value={form.district}
             placeholder="Select district"
@@ -904,7 +934,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
         </div>
         <div>
           <label style={label}>Make{full ? " *" : ""}</label>
-                    <SearchSelect
+          <SearchSelect
             options={makes.map((m) => m.name)}
             value={form.make}
             placeholder="Select make"
@@ -920,7 +950,7 @@ const EntryForm = ({ entry, onClose, onSaved }) => {
         </div>
         <div>
           <label style={label}>Model{full ? " *" : ""}</label>
-                    <SearchSelect
+          <SearchSelect
             options={models.map((m) => m.name)}
             value={form.model}
             disabled={!form.make}

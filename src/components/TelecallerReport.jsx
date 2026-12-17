@@ -81,6 +81,7 @@ const TelecallerReport = () => {
       Draft: r.draft,
       Awaiting: r.awaiting,
       Completed: r.completed,
+      Returned: r.returned || 0,
       Cancelled: r.cancelled,
       "Conversion %": r.conversion,
       "Avg Days to Complete": r.completed ? r.avgDays : "",
@@ -92,6 +93,7 @@ const TelecallerReport = () => {
         Draft: totals.draft,
         Awaiting: totals.awaiting,
         Completed: totals.completed,
+        Returned: totals.returned || 0,
         Cancelled: totals.cancelled,
         "Conversion %": totals.conversion,
         "Avg Days to Complete": "",
@@ -139,6 +141,7 @@ const TelecallerReport = () => {
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
               {card("Entries", totals.entries, "#0f172a")}
               {card("Completed", totals.completed, "#15803d")}
+              {card("Returned", totals.returned || 0, "#dc2626")}
               {card("Awaiting", totals.awaiting, "#1d4ed8")}
               {card("Draft", totals.draft, "#b45309")}
               {card("Conversion", `${totals.conversion}%`, "#4f46e5")}
@@ -154,14 +157,15 @@ const TelecallerReport = () => {
                   <th style={th}>Draft</th>
                   <th style={th}>Awaiting</th>
                   <th style={th}>Completed</th>
+                  <th style={th}>Returned</th>
                   <th style={th}>Cancelled</th>
                   <th style={th}>Conversion</th>
                   <th style={th}>Avg days</th>
                 </tr>
               </thead>
               <tbody>
-                {loading && <tr><td colSpan={8} style={{ ...td, textAlign: "center", color: "#64748b" }}>Loading…</td></tr>}
-                {!loading && rows.length === 0 && <tr><td colSpan={8} style={{ ...td, textAlign: "center", color: "#94a3b8", padding: 24 }}>No data for this range</td></tr>}
+                {loading && <tr><td colSpan={9} style={{ ...td, textAlign: "center", color: "#64748b" }}>Loading…</td></tr>}
+                {!loading && rows.length === 0 && <tr><td colSpan={9} style={{ ...td, textAlign: "center", color: "#94a3b8", padding: 24 }}>No data for this range</td></tr>}
                 {!loading && rows.map((r) => (
                   <React.Fragment key={r.telecallerId}>
                     <tr style={{ borderTop: "1px solid #f1f5f9", cursor: "pointer", background: openId === r.telecallerId ? "#f8fafc" : undefined }} onClick={() => openDetail(r)}>
@@ -170,13 +174,14 @@ const TelecallerReport = () => {
                       <td style={td}>{r.draft}</td>
                       <td style={td}>{r.awaiting}</td>
                       <td style={{ ...td, fontWeight: 800, color: "#15803d" }}>{r.completed}</td>
+                      <td style={{ ...td, fontWeight: 800, color: r.returned ? "#dc2626" : "#94a3b8" }}>{r.returned || 0}</td>
                       <td style={td}>{r.cancelled}</td>
                       <td style={td}>{r.conversion}%</td>
                       <td style={td}>{r.completed ? r.avgDays : "—"}</td>
                     </tr>
                     {openId === r.telecallerId && (
                       <tr>
-                        <td colSpan={8} style={{ background: "#f8fafc", padding: "8px 16px 16px" }}>
+                        <td colSpan={9} style={{ background: "#f8fafc", padding: "8px 16px 16px" }}>
                           <div style={{ fontWeight: 700, margin: "6px 0 8px" }}>{openName}: entries</div>
                           {detailLoading ? "Loading…" : (
                             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -193,7 +198,7 @@ const TelecallerReport = () => {
                                       <td style={td}>{[e.device?.make, e.device?.model].filter(Boolean).join(" ") || "—"}</td>
                                       <td style={td}>{e.deliveryMode === "walkin" ? "Walk-in" : "Courier"}</td>
                                       <td style={td}>{fmtDT(e.createdAt)}</td>
-                                      <td style={td}><span style={{ background: bg, color: fg, padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700 }}>{text}</span></td>
+                                      <td style={td}><span style={{ background: bg, color: fg, padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700 }}>{text}</span>{e.returned && <span title={e.returnReason || ""} style={{ background: "#fee2e2", color: "#b91c1c", padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, marginLeft: 6 }}>↩ Returned{e.returnReason ? ` – ${e.returnReason}` : ""}</span>}</td>
                                       <td style={{ ...td, fontWeight: 700 }}>{e.jobSheetNo || "—"}</td>
                                     </tr>
                                   );
@@ -211,7 +216,7 @@ const TelecallerReport = () => {
             </table>
           </div>
           <div style={{ fontSize: 12, color: "#64748b", marginTop: 10 }}>
-            Entries = entries created in the selected date range. Completed = entries whose job sheet has been saved. Conversion = Completed ÷ Entries.
+            Entries = entries created in the selected date range. Completed = entries whose job sheet has been saved. Returned = completed entries whose device was later Delivered NR/NA. Conversion = Completed ÷ Entries.
           </div>
         </div>
       </div>
