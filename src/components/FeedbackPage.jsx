@@ -1105,6 +1105,37 @@ const FeedbackPage = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [visible, setVisible] = useState(60);
+  // const [exportFrom, setExportFrom] = useState("");
+  // const [exportTo, setExportTo] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  const exportDone = async () => {
+    try {
+      setExporting(true);
+      const res = await axios.get(`${API}/api/feedback/done/export`, {
+        params: {
+          from: dateFrom || undefined,
+          to: dateTo || undefined,
+          q: search.trim() || undefined,
+        },
+        responseType: "blob",
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `feedback-done_${dateFrom || "start"}_to_${dateTo || "latest"}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      let msg = e.message;
+      try { msg = JSON.parse(await e.response?.data?.text()).message || msg; } catch { }
+      alert(msg || "Export failed ❌");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1116,9 +1147,9 @@ const FeedbackPage = () => {
 
       const queueTab = tab === "done" || tab === "attempts" ? "delivered" : tab;
       const [q, a, d] = await Promise.all([
-        axios.get(`${API}/api/feedback/queue`, { params: { tab: queueTab, ...dateParams } }),
+        axios.get(`${API}/api/feedback/queue`, { params: { tab: queueTab, ...(tab === "done" ? {} : dateParams) } }),
         axios.get(`${API}/api/feedback/attempts`),
-        tab === "done" ? axios.get(`${API}/api/feedback/done`, { params: { q: search.trim() } }) : Promise.resolve(null),
+        tab === "done" ? axios.get(`${API}/api/feedback/done`, { params: { q: search.trim(), ...dateParams } }) : Promise.resolve(null),
       ]);
       setQueue(q.data);
       setAttemptList(a.data);
@@ -1225,12 +1256,12 @@ const FeedbackPage = () => {
                 onChange={(e) => setSearch(e.target.value)} />
             </div>
             <div className="fbp-f">
-              <label>Job sheet from</label>
+              <label>{tab === "done" ? "Feedback date from" : "Job sheet from"}</label>
               <input type="date" className="form-control form-control-sm" value={dateFrom}
                 max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} />
             </div>
             <div className="fbp-f">
-              <label>Job sheet to</label>
+              <label>{tab === "done" ? "Feedback date to" : "Job sheet to"}</label>
               <input type="date" className="form-control form-control-sm" value={dateTo}
                 min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} />
             </div>
@@ -1239,6 +1270,14 @@ const FeedbackPage = () => {
                 onClick={() => { setDateFrom(""); setDateTo(""); }}>Clear dates</button>
             )}
             <button type="button" className="fbp-refresh" onClick={load}>↻ Refresh</button>
+
+            {tab === "done" && (
+              <button type="button" className="fbp-refresh"
+                style={{ background: "#15803d", borderColor: "#15803d" }}
+                onClick={exportDone} disabled={exporting}>
+                {exporting ? "Preparing..." : "⬇ Excel"}
+              </button>
+            )}
           </div>
 
           {queue.config?.minAgeDays != null && (
@@ -1246,7 +1285,7 @@ const FeedbackPage = () => {
               {queue.config.maxAgeDays > 0
                 ? `Job sheets created ${queue.config.minAgeDays}–${queue.config.maxAgeDays} days ago`
                 : `All job sheets older than ${queue.config.minAgeDays} days`}
-              {(dateFrom || dateTo) && ` · filtered: ${dateFrom || "start"} → ${dateTo || "latest"}`}
+              {(dateFrom || dateTo) && ` · ${tab === "done" ? "feedback date" : "job sheet date"} filtered: ${dateFrom || "start"} → ${dateTo || "latest"}`}
             </div>
           )}
 
@@ -1280,13 +1319,14 @@ const FeedbackPage = () => {
                 <table className="table fbp-table align-middle mb-0">
                   <thead>
                     <tr>
-                      <th>Job</th><th>Customer</th><th>Status</th><th>Type</th>
+                      <th>S.No</th><th>Job</th><th>Customer</th><th>Status</th><th>Type</th>
                       <th>Rating</th><th>Flags</th><th>By</th><th>Date</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {doneList.map((f) => (
+                    {doneList.map((f, i) => (
                       <tr key={f._id}>
+                        <td>{i + 1}</td>
                         <td className="fw-semibold">{f.jobSheetNo}</td>
                         <td>{f.customerName} <StoreChip id={f.storeId} /></td>
                         <td>
@@ -1315,7 +1355,7 @@ const FeedbackPage = () => {
                         <td className="text-nowrap">{fmtDT(f.updatedAt)}</td>
                       </tr>
                     ))}
-                    {doneList.length === 0 && <tr><td colSpan={8} className="text-muted text-center py-4">Nothing here yet</td></tr>}
+                    {doneList.length === 0 && <tr><td colSpan={9} className="text-muted text-center py-4">Nothing here yet</td></tr>}
                   </tbody>
                 </table>
               </div>

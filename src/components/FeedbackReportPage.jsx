@@ -344,6 +344,7 @@ const FeedbackReportPage = () => {
   const [sort, setSort] = useState({ key: "collected", dir: "desc" });
   const [openEmp, setOpenEmp] = useState(null);
   const [popup, setPopup] = useState(null);   // tab key for the waiting popup
+  const [xlsBusy, setXlsBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -396,6 +397,45 @@ const FeedbackReportPage = () => {
     const f = sort.dir === "desc" ? -1 : 1;
     return list.sort((a, b) => ((a[sort.key] ?? -1) - (b[sort.key] ?? -1)) * f);
   }, [sum, sort]);
+
+  const saveBlob = (data, name) => {
+    const url = window.URL.createObjectURL(new Blob([data]));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  };
+  const blobError = async (e) => {
+    let msg = e.message;
+    try { msg = JSON.parse(await e.response?.data?.text()).message || msg; } catch { }
+    alert(msg || "Export failed ❌");
+  };
+  // Calling team table (screen-la irukkura same numbers)
+  const exportTeam = async () => {
+    try {
+      setXlsBusy(true);
+      const res = await axios.post(
+        `${API}/api/feedback/summary/export`,
+        { from: range.from, to: range.to, team },
+        { responseType: "blob" }
+      );
+      saveBlob(res.data, `feedback-report_${range.from}_to_${range.to}.xlsx`);
+    } catch (e) { await blobError(e); } finally { setXlsBusy(false); }
+  };
+  // All feedback records in this date range
+  const exportDetails = async () => {
+    try {
+      setXlsBusy(true);
+      const res = await axios.get(`${API}/api/feedback/done/export`, {
+        params: { from: range.from, to: range.to },
+        responseType: "blob",
+      });
+      saveBlob(res.data, `feedback-details_${range.from}_to_${range.to}.xlsx`);
+    } catch (e) { await blobError(e); } finally { setXlsBusy(false); }
+  };
 
   /* things the admin should look at first */
   const attention = useMemo(() => {
@@ -461,7 +501,15 @@ const FeedbackReportPage = () => {
               <label>From<input type="date" value={range.from} max={range.to} onChange={(e) => setDate("from", e.target.value)} /></label>
               <label>To<input type="date" value={range.to} min={range.from} onChange={(e) => setDate("to", e.target.value)} /></label>
               <button type="button" className="frp-btn" onClick={load} disabled={loading}>
-                {loading ? "Loading…" : "↻ Refresh"}
+                                {loading ? "Loading…" : "↻ Refresh"}
+              </button>
+              <button type="button" className="frp-btn" onClick={exportTeam}
+                disabled={xlsBusy || !sum} style={{ background: "#15803d", borderColor: "#15803d" }}>
+                {xlsBusy ? "Preparing…" : "⬇ Team Excel"}
+              </button>
+              <button type="button" className="frp-btn" onClick={exportDetails}
+                disabled={xlsBusy} style={{ background: "#15803d", borderColor: "#15803d" }}>
+                ⬇ Details Excel
               </button>
             </div>
             <div className="frp-asof">
