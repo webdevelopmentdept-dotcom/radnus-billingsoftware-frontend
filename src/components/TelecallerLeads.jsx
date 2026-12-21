@@ -34,6 +34,14 @@ const TelecallerLeads = () => {
     const [loading, setLoading] = useState(false);
     const [busyId, setBusyId] = useState("");
     const [msg, setMsg] = useState(null);
+    const [q, setQ] = useState("");
+    const [qApplied, setQApplied] = useState("");
+
+    // type panni 0.4s nikkum bodhu search pannu
+    useEffect(() => {
+        const t = setTimeout(() => setQApplied(q.trim()), 400);
+        return () => clearTimeout(t);
+    }, [q]);
 
     const flash = (type, text) => {
         setMsg({ type, text });
@@ -43,16 +51,22 @@ const TelecallerLeads = () => {
     const load = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
         try {
-            const res = await axios.get(`${API}/api/telecaller/queue`, { params: { mode } });
+            const res = await axios.get(`${API}/api/telecaller/queue`, { params: { mode, q: qApplied } });
             setItems(res.data.items || []);
-            setCounts(res.data.counts || { courier: 0, walkin: 0 });
+           setCounts(res.data.counts || { courier: 0, walkin: 0 });
+            // inga match illa, aana vera tab-la irundhaa adhukku maathidu
+            const c = res.data.counts || { courier: 0, walkin: 0 };
+            if (qApplied && (res.data.items || []).length === 0) {
+                const other = mode === "courier" ? "walkin" : "courier";
+                if (c[other] > 0) setMode(other);
+            }
             setSummary(res.data.summary || { courierTransit: 0, courierReady: 0, walkinReady: 0, pending: 0 });
         } catch (e) {
             console.error(e);
         } finally {
             setLoading(false);
         }
-    }, [mode]);
+    }, [mode, qApplied]);
 
     useEffect(() => {
         load();
@@ -111,7 +125,14 @@ const TelecallerLeads = () => {
                 <div style={{ background: "#0f172a", color: "#fff", padding: "12px 24px", display: "flex", alignItems: "center", gap: 10 }}>
                     <span style={{ fontWeight: 800, letterSpacing: 1 }}>RADNUS</span>
                     <span style={{ fontSize: 13, color: "#94a3b8" }}>/ Telecaller Leads</span>
-                    <button style={{ ...btn("rgba(255,255,255,.15)"), marginLeft: "auto" }} onClick={() => load()}>↻ Refresh</button>
+                    <input
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                        placeholder="Search name / contact / device..."
+                        style={{ marginLeft: "auto", width: 280, padding: "7px 12px", borderRadius: 8, border: "1px solid #334155", background: "#1e293b", color: "#fff", fontSize: 13.5, outline: "none" }}
+                    />
+                    {q && <button style={btn("rgba(255,255,255,.15)")} onClick={() => setQ("")}>✕</button>}
+                    <button style={btn("rgba(255,255,255,.15)")} onClick={() => load()}>↻ Refresh</button>
                 </div>
 
                 <div style={{ padding: "20px 24px", maxWidth: 1250 }}>
