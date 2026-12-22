@@ -124,7 +124,8 @@ const ReportPage = () => {
                   { label: "Delivered", path: "/daily-delivered-report" },
                   { label: "Delivered NR/NA", path: "/delivered-nrna-report" },
                   { label: "Service Rep Report", path: "/salesrep-report" },
-                  { label: "Store Wise Report", path: "/store-report" }, 
+                  { label: "Store Wise Report", path: "/store-report" },
+                  { label: "Telecaller Report", path: "/telecaller-detail-report" },
                 ].map((b, i) => (
                   <button key={i} onClick={() => navigate(b.path)} className="rpt-btn">{b.label}</button>
                 ))}
@@ -153,6 +154,8 @@ const ReportPage = () => {
                   { label: "All Engineer Report", path: "/engineer-all-report" },
 
                   { label: "My Report", path: "/my-report" },
+                  ...(role === "storeManager" ? [{ label: "Telecaller Report", path: "/telecaller-report" }] : []),
+                  ...(role === "user" ? [{ label: "Telecaller Report", path: "/telecaller-detail-report" }] : []),
                 ].map((b, i) => (
                   <button key={i} onClick={() => navigate(b.path)} className="rpt-btn-accent">{b.label}</button>
                 ))}
