@@ -86,7 +86,13 @@ const JobSheetSearchModal = ({ data = [], onClose }) => {
               {data.length > 0 ? (
                 data.map((js, idx) => (
                   <tr key={js._id} className={idx === 0 ? "table-active" : ""}>
-                    <td>{js.jobSheetNo}</td>
+                    <td>
+                      {js.jobSheetNo}
+                      {js.rebillHistory?.length > 0 && (
+                        <div><span className="badge" style={{ background: "#fef3c7", color: "#92400e" }}>♻️ Rebilled ×{js.rebillHistory.length}</span></div>
+                      )}
+                      {js.rebillPending && <div><span className="badge bg-danger">Rebill open</span></div>}
+                    </td>
                     <td>{js.customer?.name || "-"}</td>
                     <td>{js.device?.mobileStatus || "-"}</td>
                     <td>{getPopupDate(js)}</td>

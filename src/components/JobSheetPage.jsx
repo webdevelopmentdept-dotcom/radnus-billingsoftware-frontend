@@ -315,6 +315,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
   const [saving, setSaving] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [rebilling, setRebilling] = useState(false);
+  const [showRebillHist, setShowRebillHist] = useState(false);
   const savingRef = React.useRef(false);
   const updatingRef = React.useRef(false);
   const originalStatusRef = React.useRef("");
@@ -1234,7 +1235,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
 
   /* ================= SAVE ================= */
 
- const handleSave = async () => {
+  const handleSave = async () => {
     if (mobileStatus === "Delivered NR/NA" && !nrnaReason) {
       showToast("Select a reason for Delivered NR/NA", "warning");
       return;
@@ -1322,7 +1323,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
       fetchJobStats(); // puthu job sheet — top stats refresh aagum
 
       const next = await axios.get(`${API}/api/jobsheets/next-number`);
-            handleNew(next.data.next);
+      handleNew(next.data.next);
       if (entryId) {
         setEntryId("");
         setLeadInfo(null);
@@ -1442,7 +1443,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
     }
   };
 
-    // Existing job sheet open pannumbodhu, idhu endha telecaller lead-la vandhadhu nu paaru (read-only)
+  // Existing job sheet open pannumbodhu, idhu endha telecaller lead-la vandhadhu nu paaru (read-only)
   const [editLead, setEditLead] = useState(null);
   useEffect(() => {
     if (!isEdit || !editData?._id) { setEditLead(null); return; }
@@ -1892,11 +1893,73 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
           <div className="card" style={{ marginBottom: "6px", border: "1px solid #eee", padding: "5px 16px", borderRadius: 10, boxShadow: "none" }}>
             <div className="d-flex flex-wrap align-items-center justify-content-between" style={{ lineHeight: "1" }}>
               <b className="fs-5" style={{ margin: 0, color: "#111827" }}>Job Sheet</b>
-              <div style={{ margin: 0 }}><b>Job Sheet No:</b> <span style={{ color: RED_TEXT, fontWeight: 600 }}>{jobSheetNo}</span></div>
+              <div style={{ margin: 0 }}><b>Job Sheet No:</b> <span style={{ color: RED_TEXT, fontWeight: 600 }}>{jobSheetNo}</span>
+                {isEdit && localEditData?.rebillHistory?.length > 0 && (
+                  <span className="badge ms-2" style={{ background: "#fef3c7", color: "#92400e" }}>♻️ Rebilled ×{localEditData.rebillHistory.length}</span>
+                )}
+              </div>
               <div style={{ margin: 0 }}><b>Date:</b> <span style={{ color: "#374151", fontWeight: 600 }}>{now.toLocaleDateString()}</span></div>
               <div style={{ margin: 0 }}><b>Time:</b> <span style={{ color: "#374151", fontWeight: 600 }}>{now.toLocaleTimeString()}</span></div>
             </div>
           </div>
+
+            {/* REBILL BANNER */}
+          {isEdit && localEditData?.rebillHistory?.length > 0 && (() => {
+            const hist = localEditData.rebillHistory;
+            const d = (x) => (x ? new Date(x).toLocaleDateString("en-GB") : "-");
+            return (
+              <div className="card" style={{ marginBottom: 6, border: "1px solid #fcd34d", background: "#fffbeb", borderRadius: 10, boxShadow: "none", padding: "8px 16px" }}>
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div style={{ fontSize: 13 }}>
+                    <b style={{ color: "#b45309" }}>♻️ Rebilled ×{hist.length}</b>{" "}
+                    {localEditData.rebillPending
+                      ? <>· <b>Rebill #{hist.length} is open</b>: add the new charges and generate the invoice.</>
+                      : <>· You are viewing the <b>CURRENT cycle (after Rebill #{hist.length})</b>. Earlier invoices are in the previous cycles.</>}
+                  </div>
+                  <button type="button" className="btn btn-sm btn-outline-warning"
+                    onClick={() => setShowRebillHist((v) => !v)}>
+                    {showRebillHist ? "Hide previous cycles" : "View previous cycles"}
+                  </button>
+                </div>
+
+                {showRebillHist && (
+                  <div className="table-responsive mt-2">
+                    <table className="table table-sm mb-0" style={{ fontSize: 12 }}>
+                      <thead>
+                        <tr>
+                          <th>Cycle</th><th>Rebilled on</th><th>By</th><th>Income ₹</th><th>Balance ₹</th>
+                          <th>Service ₹</th><th>Spare ₹</th><th>Raw spare ₹</th><th>Others ₹</th>
+                          <th>Advance ₹</th><th>Pay mode</th><th>Status</th><th>Delivered</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {hist.map((r, i) => (
+                          <tr key={r._id || i}>
+                            <td><b>Before Rebill #{i + 1}</b></td>
+                            <td>{d(r.rebilledAt)}</td>
+                            <td>{r.rebilledBy || "-"}</td>
+                            <td>{r.income || 0}</td>
+                            <td>{r.balance || 0}</td>
+                            <td>{r.serviceCharge || 0}</td>
+                            <td>{r.spareCharge || 0}</td>
+                            <td>{r.rawSpareCharge || 0}</td>
+                            <td>{r.othersAmount || 0}</td>
+                            <td>{r.advanceAmount || 0}</td>
+                            <td>{r.paymentMode || "-"}</td>
+                            <td>{r.status || "-"}</td>
+                            <td>{d(r.deliveryDate)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="text-muted mt-1" style={{ fontSize: 11 }}>
+                      The form below is the current cycle (after Rebill #{hist.length}).
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* SEARCH */}
           <div className="card shadow-sm" style={{ marginBottom: "16px", padding: "5px 16px", borderRadius: 10 }}>
@@ -2356,7 +2419,7 @@ const JobSheetPage = ({ editData = null, isEdit = false }) => {
                           </select>
                         </Field>
                       </div>
-                                            {mobileStatus === "Delivered NR/NA" && (
+                      {mobileStatus === "Delivered NR/NA" && (
                         <div className="col-md-6">
                           <Field label="NR/NA Reason" required>
                             <select
