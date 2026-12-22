@@ -44,6 +44,7 @@ import StoreManagementPage from "./components/StoreManagementPage";
 import TelecallerPage from "./components/TelecallerPage";
 import TelecallerLeads from "./components/TelecallerLeads";
 import TelecallerReport from "./components/TelecallerReport";
+import TelecallerDetailReport from "./components/reports/TelecallerDetailReport";
 import './App.css';
 
 function App() {
@@ -98,7 +99,8 @@ function App() {
         <Route path="/stores" element={<RequireRole adminOnly><StoreManagementPage /></RequireRole>} />
         <Route path="/telecaller" element={<RequireRole telecallerOnly><TelecallerPage /></RequireRole>} />
         <Route path="/telecaller-leads" element={<RequireRole blockFeedbackOnly><TelecallerLeads /></RequireRole>} />
-         <Route path="/telecaller-report" element={<RequireRole blockFeedbackOnly><TelecallerReport /></RequireRole>} />
+        <Route path="/telecaller-report" element={<RequireRole blockFeedbackOnly><TelecallerReport /></RequireRole>} />
+        <Route path="/telecaller-detail-report" element={<RequireRole blockFeedbackOnly><TelecallerDetailReport /></RequireRole>} />
         <Route path="/user-list" element={<UserListPopup />} />
         <Route path="/spare-report" element={<SpareReportPage />} />
         <Route path="/spare-return-report" element={<SpareReturnReportPage />} />   {/* 👈 NEW */}

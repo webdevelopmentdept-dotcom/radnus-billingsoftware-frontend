@@ -15,8 +15,8 @@ const btn = (bg, color = "#fff") => ({
   fontWeight: 700, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap",
 });
 const input = { height: 36, padding: "0 10px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14 };
-const th = { padding: "10px 12px", fontWeight: 700, color: "#475569", whiteSpace: "nowrap", textAlign: "left", fontSize: 12.5, textTransform: "uppercase", letterSpacing: 0.4 };
-const td = { padding: "10px 12px" };
+const th = { padding: "10px 9px", fontWeight: 600, color: "#64748b", whiteSpace: "nowrap", textAlign: "left", fontSize: 12.5 };
+const td = { padding: "11px 9px", whiteSpace: "nowrap" };
 
 const STATUS = {
   draft: ["#fef3c7", "#b45309", "Draft"],
@@ -74,7 +74,7 @@ const TelecallerReport = () => {
     }
   };
 
-    const downloadExcel = () => {
+  const downloadExcel = () => {
     const data = rows.map((r) => ({
       Telecaller: r.telecaller,
       Entries: r.entries,
@@ -84,6 +84,13 @@ const TelecallerReport = () => {
       Returned: r.returned || 0,
       Cancelled: r.cancelled,
       "Conversion %": r.conversion,
+      Delivered: r.delivered || 0,
+      "Not Delivered": r.notDelivered || 0,
+      "Income": r.income || 0,
+      "Service": r.service || 0,
+      "Spare": r.spare || 0,
+      "Others": r.others || 0,
+      "Balance": r.balance || 0,
       "Avg Days to Complete": r.completed ? r.avgDays : "",
     }));
     if (totals) {
@@ -96,6 +103,13 @@ const TelecallerReport = () => {
         Returned: totals.returned || 0,
         Cancelled: totals.cancelled,
         "Conversion %": totals.conversion,
+        Delivered: totals.delivered || 0,
+        "Not Delivered": totals.notDelivered || 0,
+        "Income": totals.income || 0,
+        "Service": totals.service || 0,
+        "Spare": totals.spare || 0,
+        "Others": totals.others || 0,
+        "Balance": totals.balance || 0,
         "Avg Days to Complete": "",
       });
     }
@@ -107,12 +121,12 @@ const TelecallerReport = () => {
   };
 
 
-  if (role !== "admin" && role !== "storeManager") return <Navigate to="/jobsheet/new" replace />;
+  if (role !== "admin" && role !== "storeManager" && role !== "user") return <Navigate to="/jobsheet/new" replace />;
 
   const card = (label, value, color) => (
-    <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 12, padding: "12px 18px", minWidth: 130 }}>
-      <div style={{ fontSize: 12, color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>{label}</div>
-      <div style={{ fontSize: 26, fontWeight: 800, color }}>{value}</div>
+    <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 10, padding: "10px 14px" }}>
+      <div style={{ fontSize: 12.5, color: "#64748b", fontWeight: 600 }}>{label}</div>
+      <div style={{ fontSize: 22, fontWeight: 700, color }}>{value}</div>
     </div>
   );
 
@@ -125,7 +139,7 @@ const TelecallerReport = () => {
           <span style={{ fontSize: 13, color: "#94a3b8" }}>/ Telecaller Report</span>
         </div>
 
-        <div style={{ padding: "20px 24px", maxWidth: 1250 }}>
+        <div style={{ padding: "20px 24px", maxWidth: 1600 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 16 }}>
             <label style={{ fontSize: 13, fontWeight: 700 }}>From</label>
             <input type="date" style={input} value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
@@ -138,13 +152,17 @@ const TelecallerReport = () => {
           {error && <div style={{ background: "#fee2e2", color: "#991b1b", padding: "10px 14px", borderRadius: 8, marginBottom: 14, fontWeight: 600 }}>{error}</div>}
 
           {totals && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10, marginBottom: 16 }}>
               {card("Entries", totals.entries, "#0f172a")}
               {card("Completed", totals.completed, "#15803d")}
               {card("Returned", totals.returned || 0, "#dc2626")}
               {card("Awaiting", totals.awaiting, "#1d4ed8")}
               {card("Draft", totals.draft, "#b45309")}
               {card("Conversion", `${totals.conversion}%`, "#4f46e5")}
+              {card("Delivered", totals.delivered || 0, "#15803d")}
+              {card("Not delivered", totals.notDelivered || 0, "#b45309")}
+              {card("Income", `₹${Number(totals.income || 0).toLocaleString("en-IN")}`, "#0f766e")}
+              {card("Service", `₹${Number(totals.service || 0).toLocaleString("en-IN")}`, "#7c3aed")}
             </div>
           )}
 
@@ -160,12 +178,19 @@ const TelecallerReport = () => {
                   <th style={th}>Returned</th>
                   <th style={th}>Cancelled</th>
                   <th style={th}>Conversion</th>
+                  <th style={th}>Delivered</th>
+                  <th style={th}>Not delivered</th>
+                  <th style={th}>Income ₹</th>
+                  <th style={th}>Service ₹</th>
+                  <th style={th}>Spare ₹</th>
+                  <th style={th}>Others ₹</th>
+                  <th style={th}>Balance ₹</th>
                   <th style={th}>Avg days</th>
                 </tr>
               </thead>
               <tbody>
-                {loading && <tr><td colSpan={9} style={{ ...td, textAlign: "center", color: "#64748b" }}>Loading…</td></tr>}
-                {!loading && rows.length === 0 && <tr><td colSpan={9} style={{ ...td, textAlign: "center", color: "#94a3b8", padding: 24 }}>No data for this range</td></tr>}
+                {loading && <tr><td colSpan={16} style={{ ...td, textAlign: "center", color: "#64748b" }}>Loading…</td></tr>}
+                {!loading && rows.length === 0 && <tr><td colSpan={16} style={{ ...td, textAlign: "center", color: "#94a3b8", padding: 24 }}>No data for this range</td></tr>}
                 {!loading && rows.map((r) => (
                   <React.Fragment key={r.telecallerId}>
                     <tr style={{ borderTop: "1px solid #f1f5f9", cursor: "pointer", background: openId === r.telecallerId ? "#f8fafc" : undefined }} onClick={() => openDetail(r)}>
@@ -177,11 +202,19 @@ const TelecallerReport = () => {
                       <td style={{ ...td, fontWeight: 800, color: r.returned ? "#dc2626" : "#94a3b8" }}>{r.returned || 0}</td>
                       <td style={td}>{r.cancelled}</td>
                       <td style={td}>{r.conversion}%</td>
+                      <td style={{ ...td, fontWeight: 800, color: "#15803d" }}>{r.delivered || 0}</td>
+                      <td style={td}>{r.notDelivered || 0}</td>
+                      <td style={{ ...td, fontWeight: 800, color: "#0f766e" }}>₹{Number(r.income || 0).toLocaleString("en-IN")}</td>
+                      <td style={td}>₹{Number(r.service || 0).toLocaleString("en-IN")}</td>
+                      <td style={td}>₹{Number(r.spare || 0).toLocaleString("en-IN")}</td>
+                      <td style={td}>₹{Number(r.others || 0).toLocaleString("en-IN")}</td>
+                      <td style={td}>₹{Number(r.balance || 0).toLocaleString("en-IN")}</td>
                       <td style={td}>{r.completed ? r.avgDays : "—"}</td>
                     </tr>
                     {openId === r.telecallerId && (
                       <tr>
-                        <td colSpan={9} style={{ background: "#f8fafc", padding: "8px 16px 16px" }}>
+                        <td colSpan={16} style={{ background: "#f8fafc", padding: 0 }}>
+                          <div style={{ position: "sticky", left: 0, boxSizing: "border-box", width: "calc(100vw - 180px)", maxWidth: 1100, padding: "8px 16px 16px", overflowX: "auto" }}>
                           <div style={{ fontWeight: 700, margin: "6px 0 8px" }}>{openName}: entries</div>
                           {detailLoading ? "Loading…" : (
                             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -207,6 +240,7 @@ const TelecallerReport = () => {
                               </tbody>
                             </table>
                           )}
+                          </div>
                         </td>
                       </tr>
                     )}
