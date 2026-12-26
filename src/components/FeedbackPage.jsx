@@ -906,7 +906,7 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                 )}
                 <div className="fb-kv"><div className="k">District</div><div className="v">{place?.district || "-"}</div></div>
                 <div className="fb-kv"><div className="k">Taluk</div><div className="v">{place?.taluk || "-"}</div></div>
-                {place?.from && <div className="fb-kv full"><small className="text-muted">District/Taluk {place.from}-la irundhu eduthadhu</small></div>}
+                {place?.from && <div className="fb-kv full"><small className="text-muted">District/Taluk taken from {place.from}</small></div>}
                 {(sel.rebills?.length > 0 || sel.rebillPending) && (
                   <div className="fb-kv full">
                     <div className="k mb-1">
