@@ -68,6 +68,7 @@ const RepName = ({ name }) => {
 
 const TABS = [
   { key: "delivered", label: "Delivered" },
+  { key: "delivered_return", label: "Delivered Return" },
   { key: "repaired", label: "Repaired (Not Delivered)" },
   { key: "pending", label: "Received / Pending" },
   { key: "cancelled", label: "Cancelled" },
@@ -251,6 +252,11 @@ const FEEDBACK_CSS = `
 .fbp-tab    { border: 0; background: transparent; color: #475569; font-weight: 600; font-size: .88rem; padding: 9px 16px; border-radius: 10px; white-space: nowrap; display: flex; align-items: center; gap: 8px; transition: all .15s; }
 .fbp-tab:hover { background: #f1f5f9; color: #0f172a; }
 .fbp-tab.on { background: #B91C1C; color: #fff; box-shadow: 0 3px 8px rgba(185,28,28,.3); }
+.fbp-tabs   { flex-wrap: wrap; overflow-x: visible; }
+@media (max-width: 600px) {
+  .fbp-tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .fbp-tab  { justify-content: space-between; white-space: normal; text-align: left; padding: 8px 10px; font-size: .8rem; }
+}
 .fbp-count  { background: #e2e8f0; color: #334155; font-size: .72rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; }
 .fbp-tab.on .fbp-count { background: rgba(255,255,255,.25); color: #fff; }
 
@@ -595,11 +601,15 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
       make: h.device?.make || "",
       model: h.device?.model || "",
       status: h.device?.mobileStatus || "",
+      nrnaReason: h.device?.nrnaReason || "",
+      nrnaNote: h.device?.nrnaNote || "",
       receivedAt: h.createdAt,
       issues: h.visualIssues || [],
       deliveryDate: h.service?.deliveryDate || null,
       engineer: h.service?.engineer || "",
       serviceRep: h.service?.serviceRep || "",
+      district: h.customer?.district || "",
+      taluk: h.customer?.taluk || "",
       rebills: h.rebillHistory || [],
       rebillPending: !!h.rebillPending,
       inQueue: false,
@@ -618,6 +628,10 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
 
   const sel = allJobs.find((j) => j._id === activeId) || queueJobs[0];
   const selKind = kindOf(sel);
+  // Indha job sheet-la illana, same customer-oda vera job sheet-la irundhu edu
+  const place = sel.district ? sel : (history?.jobs || [])
+    .map((h) => ({ district: h.customer?.district, taluk: h.customer?.taluk, from: h.jobSheetNo }))
+    .find((p) => p.district);
 
   const pending = queueJobs.filter((j) => !status[j._id]);
   const doneCount = queueJobs.length - pending.length;
@@ -886,6 +900,13 @@ const CallModal = ({ group, questions, onClose, onDone, onInternal, onRefresh })
                 <div className="fb-kv"><div className="k">Status</div><div className="v">{sel.status || "-"}</div></div>
                 <div className="fb-kv"><div className="k">Engineer</div><div className="v">{sel.engineer || "-"}</div></div>
                 <div className="fb-kv full"><div className="k">Service rep</div><div className="v"><RepName name={sel.serviceRep} /></div></div>
+                {sel.status === "Delivered NR/NA" && (
+                  <div className="fb-kv full"><div className="k">Return reason</div>
+                    <div className="v">{sel.nrnaReason || "-"}{sel.nrnaNote ? ` — ${sel.nrnaNote}` : ""}</div></div>
+                )}
+                <div className="fb-kv"><div className="k">District</div><div className="v">{place?.district || "-"}</div></div>
+                <div className="fb-kv"><div className="k">Taluk</div><div className="v">{place?.taluk || "-"}</div></div>
+                {place?.from && <div className="fb-kv full"><small className="text-muted">District/Taluk {place.from}-la irundhu eduthadhu</small></div>}
                 {(sel.rebills?.length > 0 || sel.rebillPending) && (
                   <div className="fb-kv full">
                     <div className="k mb-1">
@@ -1451,6 +1472,9 @@ const FeedbackPage = () => {
                             <div className="fbp-job-dates">
                               Received {fmt(j.receivedAt)}{j.deliveryDate ? ` · Delivered ${fmt(j.deliveryDate)}` : ""}
                             </div>
+                            {j.status === "Delivered NR/NA" && j.nrnaReason && (
+                              <div className="fbp-job-dates">Return: {j.nrnaReason}{j.nrnaNote ? ` — ${j.nrnaNote}` : ""}</div>
+                            )}
                             {j.nextCallAt && <div className="fbp-job-dates">Call back: {fmtDT(j.nextCallAt)}</div>}
                           </div>
                         ))}
